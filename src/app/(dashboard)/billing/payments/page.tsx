@@ -8,11 +8,9 @@ import { toast } from "sonner";
 import { PageHeader } from "@/components/layout/page-header";
 import { StatCard } from "@/components/shared/stat-card";
 import { DataTable } from "@/components/shared/data-table/data-table";
-import { Badge } from "@/components/ui/badge";
+import { TableSection } from "@/components/shared/data-table/table-section";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { RefundPaymentModal } from "@/components/billing/payments/modals/refund-payment-modal";
 import { getPaymentColumns } from "@/components/billing/payments/table/columns";
 
@@ -22,13 +20,12 @@ import { mockInvoices } from "@/lib/mock/invoices-data";
 
 import {
     DollarSign, CheckCircle, XCircle, RefreshCw,
-    Download, CreditCard, Search, SlidersHorizontal, X
+    Download, CreditCard
 } from "lucide-react";
 
 export default function PaymentsPage() {
     const router = useRouter();
     const [payments, setPayments] = useState<Payment[]>(mockPayments);
-    const [search, setSearch] = useState("");
     
     // Filters
     const [statusFilter, setStatusFilter] = useState("ALL");
@@ -36,21 +33,14 @@ export default function PaymentsPage() {
     
     const [refundTarget, setRefundTarget] = useState<Payment | null>(null);
 
-    // Filter Logic
+    // Filter Logic (only non-search filters; DataTable handles global search)
     const filteredPayments = useMemo(() => {
         return payments.filter(p => {
-            const matchesSearch = !search || 
-                p.companyName.toLowerCase().includes(search.toLowerCase()) ||
-                p.invoiceNumber.toLowerCase().includes(search.toLowerCase()) ||
-                p.paymentId.toLowerCase().includes(search.toLowerCase()) ||
-                (p.transactionId && p.transactionId.toLowerCase().includes(search.toLowerCase()));
-
             const matchesStatus = statusFilter === "ALL" || p.status === statusFilter;
             const matchesMethod = methodFilter === "ALL" || p.method === methodFilter;
-
-            return matchesSearch && matchesStatus && matchesMethod;
+            return matchesStatus && matchesMethod;
         });
-    }, [payments, search, statusFilter, methodFilter]);
+    }, [payments, statusFilter, methodFilter]);
 
     // KPI logic
     const totalCollected = filteredPayments.filter(p => p.status === "SUCCESS").reduce((s, p) => s + p.amount, 0);
@@ -122,101 +112,45 @@ export default function PaymentsPage() {
                 />
             </div>
 
-            <div className="bg-card rounded-lg border shadow-sm">
-                <div className="p-4 border-b space-y-4">
-                    <div className="flex items-center justify-between">
-                        <h2 className="font-semibold text-lg flex items-center gap-2">
-                            <CreditCard className="h-5 w-5 text-muted-foreground" />
-                            All Payments
-                        </h2>
-                        <Badge variant="secondary">{filteredPayments.length} records</Badge>
-                    </div>
-
-                    {/* Filter Bar */}
-                    <div className="flex flex-col sm:flex-row gap-3">
-                        <div className="relative flex-1 max-w-sm">
-                            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                            <Input
-                                placeholder="Search by company, payment ID, txn ID..."
-                                className="pl-9"
-                                value={search}
-                                onChange={(e) => setSearch(e.target.value)}
-                            />
+            <TableSection>
+                <DataTable
+                    columns={columns}
+                    data={filteredPayments}
+                    searchPlaceholder="Search payment ID, company, txn ID..."
+                    activeFilterCount={activeFilterCount}
+                    onResetFilters={resetFilters}
+                    advancedFilters={
+                        <div className="space-y-4 pt-2">
+                            <div className="space-y-1.5">
+                                <label className="text-xs font-medium text-muted-foreground">Status</label>
+                                <Select value={statusFilter} onValueChange={(val) => setStatusFilter(val || "ALL")}>
+                                    <SelectTrigger><SelectValue placeholder="All Statuses" /></SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="ALL">All Statuses</SelectItem>
+                                        <SelectItem value="SUCCESS">Success</SelectItem>
+                                        <SelectItem value="FAILED">Failed</SelectItem>
+                                        <SelectItem value="REFUNDED">Refunded</SelectItem>
+                                        <SelectItem value="PENDING">Pending</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <div className="space-y-1.5">
+                                <label className="text-xs font-medium text-muted-foreground">Payment Method</label>
+                                <Select value={methodFilter} onValueChange={(val) => setMethodFilter(val || "ALL")}>
+                                    <SelectTrigger><SelectValue placeholder="All Methods" /></SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="ALL">All Methods</SelectItem>
+                                        <SelectItem value="CARD">Card</SelectItem>
+                                        <SelectItem value="BANK_TRANSFER">Bank Transfer</SelectItem>
+                                        <SelectItem value="UPI">UPI</SelectItem>
+                                        <SelectItem value="STRIPE">Stripe</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
                         </div>
-
-                        <Popover>
-                            <PopoverTrigger>
-                                <div>
-                                    <Button variant="outline" className="gap-2 relative">
-                                        <SlidersHorizontal className="h-4 w-4" />
-                                        Filter
-                                        {activeFilterCount > 0 && (
-                                            <Badge variant="secondary" className="ml-1 h-5 px-1 rounded-sm text-xs">
-                                                {activeFilterCount}
-                                            </Badge>
-                                        )}
-                                    </Button>
-                                </div>
-                            </PopoverTrigger>
-                            <PopoverContent align="end" className="w-[320px] p-4">
-                                <div className="space-y-4">
-                                    <div className="flex justify-between items-center">
-                                        <h4 className="font-medium text-sm">Advanced Filters</h4>
-                                        {activeFilterCount > 0 && (
-                                            <Button variant="ghost" size="sm" onClick={resetFilters} className="h-auto p-0 text-xs text-muted-foreground">
-                                                Reset
-                                            </Button>
-                                        )}
-                                    </div>
-                                    <div className="space-y-2">
-                                        <label className="text-xs font-medium text-muted-foreground">Status</label>
-                                        <Select value={statusFilter} onValueChange={(val) => setStatusFilter(val || "ALL")}>
-                                            <SelectTrigger><SelectValue /></SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem value="ALL">All Statuses</SelectItem>
-                                                <SelectItem value="SUCCESS">Success</SelectItem>
-                                                <SelectItem value="FAILED">Failed</SelectItem>
-                                                <SelectItem value="REFUNDED">Refunded</SelectItem>
-                                                <SelectItem value="PENDING">Pending</SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-                                    <div className="space-y-2">
-                                        <label className="text-xs font-medium text-muted-foreground">Payment Method</label>
-                                        <Select value={methodFilter} onValueChange={(val) => setMethodFilter(val || "ALL")}>
-                                            <SelectTrigger><SelectValue /></SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem value="ALL">All Methods</SelectItem>
-                                                <SelectItem value="CARD">Card</SelectItem>
-                                                <SelectItem value="BANK_TRANSFER">Bank Transfer</SelectItem>
-                                                <SelectItem value="UPI">UPI</SelectItem>
-                                                <SelectItem value="STRIPE">Stripe</SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-                                </div>
-                            </PopoverContent>
-                        </Popover>
-                    </div>
-                </div>
-
-                {filteredPayments.length === 0 ? (
-                    <div className="p-8 text-center text-muted-foreground">
-                        <XCircle className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                        <p>No payments found matching your search and filters.</p>
-                        {activeFilterCount > 0 && (
-                            <Button variant="link" onClick={resetFilters} className="mt-2">Clear filters</Button>
-                        )}
-                    </div>
-                ) : (
-                    <div className="p-0">
-                        {/* the DataTable expects a raw array of data and an array of ColumnDef. It has its own search logic if we pass searchPlaceholder but since we implemented advanced logic here we can turn off the DataTable's internal search bar by not passing searchPlaceholder */}
-                        <div className="p-4 border-b-0 pb-0">
-                            <DataTable columns={columns} data={filteredPayments} searchPlaceholder="" />
-                        </div>
-                    </div>
-                )}
-            </div>
+                    }
+                />
+            </TableSection>
 
             <RefundPaymentModal
                 isOpen={!!refundTarget}

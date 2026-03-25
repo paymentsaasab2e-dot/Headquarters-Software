@@ -18,12 +18,9 @@ export function AppHeader() {
         <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b bg-background px-6 shadow-sm">
             <div className="flex items-center gap-4 lg:hidden">
                 <Sheet>
-                    {/* @ts-expect-error - Expected asChild type mismatch with Radix UI in current Next version */}
-                    <SheetTrigger asChild>
-                        <Button variant="outline" size="icon" className="shrink-0">
-                            <Menu className="h-5 w-5" />
-                            <span className="sr-only">Toggle navigation menu</span>
-                        </Button>
+                    <SheetTrigger className="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 border border-input bg-background hover:bg-accent hover:text-accent-foreground h-10 w-10 shrink-0">
+                        <Menu className="h-5 w-5" />
+                        <span className="sr-only">Toggle navigation menu</span>
                     </SheetTrigger>
                     <SheetContent side="left" className="p-0 text-foreground w-64 border-r">
                         <SheetTitle className="sr-only">Navigation Menu</SheetTitle>
@@ -33,12 +30,12 @@ export function AppHeader() {
             </div>
             <div className="flex w-full items-center gap-4 md:ml-auto md:gap-2 lg:gap-4">
                 <form className="ml-auto flex-1 sm:flex-initial">
-                    <div className="relative">
-                        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                    <div className="relative group">
+                        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground group-focus-within:text-brand transition-colors" />
                         <Input
                             type="search"
                             placeholder="Search companies, leads, invoices..."
-                            className="pl-8 sm:w-[300px] md:w-[200px] lg:w-[300px] bg-muted/40"
+                            className="pl-8 sm:w-[300px] md:w-[200px] lg:w-[350px] bg-muted/40 focus:bg-background border-transparent focus:border-brand/50 transition-all rounded-full"
                         />
                     </div>
                 </form>
@@ -52,15 +49,12 @@ export function AppHeader() {
                     <span className="sr-only">Toggle notifications</span>
                 </Button>
                 <DropdownMenu>
-                    {/* @ts-expect-error - Expected asChild type mismatch with Radix UI in current Next version */}
-                    <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="rounded-full h-8 w-8 ml-2">
-                            <Avatar className="h-8 w-8">
-                                <AvatarImage src="https://github.com/shadcn.png" alt="@admin" />
-                                <AvatarFallback>AD</AvatarFallback>
-                            </Avatar>
-                            <span className="sr-only">Toggle user menu</span>
-                        </Button>
+                    <DropdownMenuTrigger className="inline-flex h-9 w-9 items-center justify-center whitespace-nowrap rounded-full text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 hover:bg-accent hover:text-accent-foreground ml-2">
+                        <Avatar className="h-8 w-8 hover:opacity-80 transition-opacity ring-2 ring-transparent hover:ring-brand/30">
+                            <AvatarImage src="https://github.com/shadcn.png" alt="@admin" />
+                            <AvatarFallback>AD</AvatarFallback>
+                        </Avatar>
+                        <span className="sr-only">Toggle user menu</span>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                         <DropdownMenuLabel>My Account</DropdownMenuLabel>

@@ -10,6 +10,7 @@ import { DollarSign, TrendingUp, TrendingDown, Target, Briefcase, LayoutGrid, Li
 
 import { PipelineBoard } from "@/components/crm/deals/pipeline/pipeline-board";
 import { DataTable } from "@/components/shared/data-table/data-table";
+import { TableSection } from "@/components/shared/data-table/table-section";
 import { getColumns } from "@/components/crm/deals/table/columns";
 import { DealsFilterBar } from "@/components/crm/deals/filters/deals-filter-bar";
 import { DealsActiveFilters } from "@/components/crm/deals/filters/deals-active-filters";
@@ -194,9 +195,9 @@ export default function DealsPage() {
             {view === "pipeline" ? (
                 <PipelineBoard deals={filteredDeals} setDeals={setDeals} {...actions} />
             ) : (
-                <div className="bg-card rounded-lg border overflow-hidden">
-                    <DataTable columns={getColumns(actions)} data={filteredDeals} />
-                </div>
+                <TableSection>
+                    <DataTable columns={getColumns(actions)} data={filteredDeals} searchPlaceholder="Search deals..." />
+                </TableSection>
             )}
             
             {/* Modals Suite */}

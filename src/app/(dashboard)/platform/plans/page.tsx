@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/shared/data-table/data-table";
+import { TableSection } from "@/components/shared/data-table/table-section";
 
 import { mockPlans } from "@/lib/mock/plans-data";
 import { Plan, PlanStatus } from "@/lib/types/plan";
@@ -112,28 +113,15 @@ export default function PlansPage() {
                 }
             />
 
-            <div className="bg-card rounded-lg border shadow-sm">
-                {/* Status Filter Tabs */}
-                <div className="px-4 border-b">
-                    <PlanTabs activeTab={activeTab} onTabChange={setActiveTab} counts={tabCounts} />
-                </div>
+            <PlanTabs activeTab={activeTab} onTabChange={setActiveTab} counts={tabCounts} />
 
-                {/* Table header */}
-                <div className="p-4 border-b flex items-center justify-between">
-                    <h2 className="font-semibold text-base flex items-center gap-2">
-                        Subscription Tiers
-                        <Badge variant="secondary">{filteredPlans.length}</Badge>
-                    </h2>
-                </div>
-
-                <div className="p-4">
-                    <DataTable
-                        columns={columns}
-                        data={filteredPlans}
-                        searchPlaceholder="Search plans by name or code..."
-                    />
-                </div>
-            </div>
+            <TableSection>
+                <DataTable
+                    columns={columns}
+                    data={filteredPlans}
+                    searchPlaceholder="Search plans by name or code..."
+                />
+            </TableSection>
 
             {/* Modals */}
             <CreatePlanModal

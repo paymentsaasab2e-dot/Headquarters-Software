@@ -10,7 +10,7 @@ import { StatCard } from "@/components/shared/stat-card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/shared/data-table/data-table";
-import { Input } from "@/components/ui/input";
+import { TableSection } from "@/components/shared/data-table/table-section";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 import { subscriptionsData } from "@/lib/mock/subscriptions-data";
@@ -31,7 +31,6 @@ export default function SubscriptionsPage() {
     const [activeTab, setActiveTab] = useState<SubscriptionStatus | "ALL">("ALL");
     const [planFilter, setPlanFilter] = useState("all");
     const [cycleFilter, setCycleFilter] = useState("all");
-    const [searchQuery, setSearchQuery] = useState("");
     const [isCreateOpen, setIsCreateOpen] = useState(false);
     const [cancelTarget, setCancelTarget] = useState<Subscription | null>(null);
 
@@ -58,10 +57,9 @@ export default function SubscriptionsPage() {
             if (activeTab !== "ALL" && s.status !== activeTab) return false;
             if (planFilter !== "all" && s.plan !== planFilter) return false;
             if (cycleFilter !== "all" && s.billingCycle !== cycleFilter) return false;
-            if (searchQuery && !s.companyName.toLowerCase().includes(searchQuery.toLowerCase())) return false;
             return true;
         });
-    }, [subs, activeTab, planFilter, cycleFilter, searchQuery]);
+    }, [subs, activeTab, planFilter, cycleFilter]);
 
     const handleCreateSuccess = (newSub: Subscription) => {
         setSubs(prev => [newSub, ...prev]);
@@ -125,54 +123,42 @@ export default function SubscriptionsPage() {
                 <StatCard title="MRR" value={`$${mrr.toLocaleString()}`} icon={<TrendingUp className="h-4 w-4 text-primary" />} trend={{ value: 8, isPositive: true }} />
             </div>
 
-            {/* Main card */}
-            <div className="bg-card rounded-lg border shadow-sm">
-                {/* Status Tabs */}
-                <div className="px-4 border-b">
-                    <SubscriptionTabs activeTab={activeTab} onTabChange={setActiveTab} counts={tabCounts} />
-                </div>
+            <SubscriptionTabs activeTab={activeTab} onTabChange={setActiveTab} counts={tabCounts} />
 
-                {/* Filters */}
-                <div className="p-4 border-b flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between">
-                    <div className="flex flex-wrap gap-3 items-center">
-                        <Input
-                            placeholder="Search company..."
-                            value={searchQuery}
-                            onChange={e => setSearchQuery(e.target.value)}
-                            className="w-48 h-9"
-                        />
-                        <Select value={planFilter} onValueChange={v => setPlanFilter(v as string)}>
-                            <SelectTrigger className="w-36 h-9"><SelectValue placeholder="All Plans" /></SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="all">All Plans</SelectItem>
-                                {uniquePlans.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}
-                            </SelectContent>
-                        </Select>
-                        <Select value={cycleFilter} onValueChange={v => setCycleFilter(v as string)}>
-                            <SelectTrigger className="w-36 h-9"><SelectValue placeholder="All Cycles" /></SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="all">All Billing</SelectItem>
-                                <SelectItem value="MONTHLY">Monthly</SelectItem>
-                                <SelectItem value="YEARLY">Yearly</SelectItem>
-                            </SelectContent>
-                        </Select>
-                        {(planFilter !== "all" || cycleFilter !== "all" || searchQuery) && (
-                            <Button variant="ghost" size="sm" onClick={() => { setPlanFilter("all"); setCycleFilter("all"); setSearchQuery(""); }}>
-                                <RefreshCw className="h-3.5 w-3.5 mr-1" /> Reset
-                            </Button>
-                        )}
-                    </div>
-                    <div className="flex items-center gap-2">
-                        <span className="text-sm text-muted-foreground">Showing</span>
-                        <Badge variant="secondary">{filteredSubs.length}</Badge>
-                        <span className="text-sm text-muted-foreground">subscriptions</span>
-                    </div>
-                </div>
-
-                <div className="p-4">
-                    <DataTable columns={columns} data={filteredSubs} searchPlaceholder="Search company..." />
-                </div>
-            </div>
+            <TableSection>
+                <DataTable 
+                    columns={columns} 
+                    data={filteredSubs} 
+                    searchPlaceholder="Search company..."
+                    activeFilterCount={(planFilter !== "all" ? 1 : 0) + (cycleFilter !== "all" ? 1 : 0)}
+                    onResetFilters={() => { setPlanFilter("all"); setCycleFilter("all"); }}
+                    advancedFilters={
+                        <div className="space-y-4 pt-2">
+                            <div className="space-y-1.5">
+                                <label className="text-xs font-medium text-muted-foreground">Plan</label>
+                                <Select value={planFilter} onValueChange={v => setPlanFilter(v as string)}>
+                                    <SelectTrigger><SelectValue placeholder="All Plans" /></SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">All Plans</SelectItem>
+                                        {uniquePlans.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <div className="space-y-1.5">
+                                <label className="text-xs font-medium text-muted-foreground">Billing Cycle</label>
+                                <Select value={cycleFilter} onValueChange={v => setCycleFilter(v as string)}>
+                                    <SelectTrigger><SelectValue placeholder="All Cycles" /></SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">All Billing</SelectItem>
+                                        <SelectItem value="MONTHLY">Monthly</SelectItem>
+                                        <SelectItem value="YEARLY">Yearly</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        </div>
+                    }
+                />
+            </TableSection>
 
             {/* Modals */}
             <CreateSubscriptionModal isOpen={isCreateOpen} onClose={() => setIsCreateOpen(false)} onSuccess={handleCreateSuccess} />

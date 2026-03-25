@@ -1,12 +1,16 @@
-
 'use client'
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Subscription } from "@/lib/types/subscription";
 
-export const RenewSubscriptionModal = ({ subscription, isOpen, onClose }: { subscription: Subscription | null, isOpen: boolean, onClose: () => void }) => {
+export const RenewSubscriptionModal = ({ subscription, isOpen, onClose, onConfirm }: { subscription: Subscription | null, isOpen: boolean, onClose: () => void, onConfirm?: (id: string) => void }) => {
     if (!subscription) return null;
+
+    const handleConfirm = () => {
+        if (onConfirm) onConfirm(subscription.id);
+        onClose();
+    };
 
     return (
         <Dialog open={isOpen} onOpenChange={onClose}>
@@ -22,8 +26,8 @@ export const RenewSubscriptionModal = ({ subscription, isOpen, onClose }: { subs
                     <p><strong>Renewal Date:</strong> {new Date(subscription.renewalDate).toLocaleDateString()}</p>
                 </div>
                 <DialogFooter>
-                    <Button onClick={onClose}>Cancel</Button>
-                    <Button>Renew Subscription</Button>
+                    <Button variant="outline" onClick={onClose}>Cancel</Button>
+                    <Button onClick={handleConfirm}>Renew Subscription</Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>

@@ -4,7 +4,7 @@ import { ColumnDef } from "@tanstack/react-table";
 import { MoreHorizontal, Eye, Edit, CalendarClock, FileText, ArrowRightLeft, Trash2, StickyNote } from "lucide-react";
 
 import { DataTableColumnHeader } from "@/components/shared/data-table/data-table-column-header";
-import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -63,19 +63,10 @@ export const getColumns = (actions: ColumnActions): ColumnDef<Lead>[] => [
   },
   {
     accessorKey: "stage",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Stage" />,
+    header: "Stage",
     cell: ({ row }) => {
       const stage = row.getValue("stage") as string;
-      const variants: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
-        NEW: "default",
-        CONTACTED: "secondary",
-        DEMO_SCHEDULED: "outline",
-        PROPOSAL_SENT: "secondary",
-        NEGOTIATION: "outline",
-        CLOSED_WON: "default",
-        CLOSED_LOST: "destructive",
-      };
-      return <Badge variant={variants[stage] || "default"} className="whitespace-nowrap">{stage.replace("_", " ")}</Badge>;
+      return <StatusBadge status={stage} />;
     },
     filterFn: (row, id, value) => value.includes(row.getValue(id)),
   },

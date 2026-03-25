@@ -7,6 +7,7 @@ import { proposalsData } from "@/lib/mock/proposals-data";
 import { Proposal, ProposalStatus } from "@/lib/types/proposal";
 import { FileText, Send, CheckCircle, XCircle, Archive, DollarSign, PlusCircle } from "lucide-react";
 import { DataTable } from "@/components/shared/data-table/data-table";
+import { TableSection } from "@/components/shared/data-table/table-section";
 import { getColumns } from "@/components/crm/proposals/table/columns";
 import { Button } from "@/components/ui/button";
 import { CreateProposalModal } from "@/components/crm/proposals/modals/create-proposal-modal";
@@ -143,9 +144,9 @@ export default function ProposalsPage() {
                 counts={tabCounts} 
             />
 
-            <div className="bg-card rounded-lg border overflow-hidden flex-1 shrink-0">
-                <DataTable columns={columns} data={filteredProposals} />
-            </div>
+            <TableSection>
+                <DataTable columns={columns} data={filteredProposals} searchPlaceholder="Search company, proposal no..." />
+            </TableSection>
             
             <CreateProposalModal 
                 isOpen={isCreateModalOpen} 

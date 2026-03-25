@@ -16,6 +16,7 @@ import { Lead, LeadStage } from "@/lib/types/lead";
 import { LeadsTabs } from "@/components/crm/leads/components/leads-tabs";
 import { LeadsFilters, LeadFiltersState, defaultFilters } from "@/components/crm/leads/components/leads-filters";
 import { getColumns } from "@/components/crm/leads/tables/columns";
+import { TableSection } from "@/components/shared/data-table/table-section";
 
 import { CreateLeadModal } from "@/components/crm/leads/modals/create-lead-modal";
 import { ConvertCustomerModal } from "@/components/crm/leads/modals/convert-customer-modal";
@@ -95,6 +96,13 @@ export default function LeadsPage() {
   const convertedLeads = leads.filter(l => l.stage === "CLOSED_WON").length;
   const lostLeads = leads.filter(l => l.stage === "CLOSED_LOST").length;
   const conversionRate = totalLeads > 0 ? Math.round((convertedLeads / totalLeads) * 100) : 0;
+
+  const activeFilterCount = Object.keys(filters).reduce((acc, key) => {
+    const val = filters[key as keyof LeadFiltersState];
+    if (key === "interestedModules") return acc + (val as string[]).length;
+    if (val && val !== "ALL" && val !== "") return acc + 1;
+    return acc;
+  }, 0);
 
   // Actions Callbacks
   const handleExport = () => {
@@ -184,23 +192,23 @@ export default function LeadsPage() {
           }}
         />
 
-        {/* Step 2: Advanced Filters */}
-        <LeadsFilters 
-          filters={filters} 
-          onChange={setFilters} 
-          onReset={() => setFilters(defaultFilters)}
-          onApply={() => toast.success("Filters applied")}
-          options={filterOptions}
-        />
-
-        {/* Table Area */}
-        <div className="bg-card rounded-lg border overflow-hidden">
+        {/* Step 2: Table Region with Standardized Navigation Wrapper */}
+        <TableSection>
           <DataTable
             columns={columns}
             data={filteredLeads}
             searchPlaceholder="Search leads by name, company, or owner..."
+            advancedFilters={
+              <LeadsFilters 
+                filters={filters} 
+                onChange={setFilters} 
+                options={filterOptions}
+              />
+            }
+            activeFilterCount={activeFilterCount}
+            onResetFilters={() => setFilters(defaultFilters)}
           />
-        </div>
+        </TableSection>
       </div>
 
       {/* Modals */}

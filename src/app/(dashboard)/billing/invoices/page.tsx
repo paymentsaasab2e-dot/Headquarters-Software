@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { StatCard } from "@/components/shared/stat-card";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/shared/data-table/data-table";
+import { TableSection } from "@/components/shared/data-table/table-section";
 import { RevenueChart } from "@/components/billing/revenue-chart";
 
 import { mockInvoices } from "@/lib/mock/invoices-data";
@@ -163,21 +164,13 @@ export default function InvoicesPage() {
                 <RevenueChart />
             </div>
 
-            {/* Invoices Table */}
-            <div className="bg-card rounded-lg border shadow-sm">
-                <div className="p-4 border-b">
-                    <h2 className="font-semibold text-lg flex items-center gap-2">
-                        All Invoices
-                    </h2>
-                </div>
-                <div className="p-4">
-                    <DataTable
-                        columns={columns}
-                        data={invoices}
-                        searchPlaceholder="Search company..."
-                    />
-                </div>
-            </div>
+            <TableSection>
+                <DataTable
+                    columns={columns}
+                    data={invoices}
+                    searchPlaceholder="Search company, invoice no..."
+                />
+            </TableSection>
 
             {/* Modals */}
             <CreateInvoiceModal

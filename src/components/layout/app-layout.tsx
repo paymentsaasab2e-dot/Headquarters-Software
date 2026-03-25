@@ -4,12 +4,12 @@ import { AppHeader } from "./app-header";
 
 export function AppLayout({ children }: { children: ReactNode }) {
     return (
-        <div className="flex min-h-screen w-full bg-muted/20">
+        <div className="flex h-screen w-full bg-muted/10 overflow-hidden">
             <AppSidebar />
-            <div className="flex flex-col flex-1 w-full lg:pl-0">
+            <div className="flex flex-col flex-1 w-full overflow-hidden lg:pl-0">
                 <AppHeader />
-                <main className="flex-1 overflow-auto p-4 md:p-8">
-                    <div className="mx-auto max-w-7xl">
+                <main className="flex-1 overflow-y-auto overflow-x-hidden p-4 md:p-6 lg:p-8">
+                    <div className="mx-auto max-w-[1600px] w-full">
                         {children}
                     </div>
                 </main>

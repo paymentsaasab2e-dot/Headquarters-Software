@@ -26,7 +26,7 @@ import {
 } from "@/components/ui/table"
 
 import { DataTablePagination } from "./data-table-pagination"
-import { DataTableToolbar } from "./data-table-toolbar"
+import { FilterBar } from "@/components/shared/filter-bar"
 import { Skeleton } from "@/components/ui/skeleton"
 
 interface DataTableProps<TData, TValue> {
@@ -35,6 +35,10 @@ interface DataTableProps<TData, TValue> {
     searchPlaceholder?: string
     loading?: boolean
     toolbarActions?: (table: import("@tanstack/react-table").Table<TData>) => React.ReactNode
+    advancedFilters?: React.ReactNode
+    quickFilters?: React.ReactNode
+    activeFilterCount?: number
+    onResetFilters?: () => void
 }
 
 export function DataTable<TData, TValue>({
@@ -43,6 +47,10 @@ export function DataTable<TData, TValue>({
     searchPlaceholder,
     loading = false,
     toolbarActions,
+    advancedFilters,
+    quickFilters,
+    activeFilterCount = 0,
+    onResetFilters
 }: DataTableProps<TData, TValue>) {
     const [rowSelection, setRowSelection] = React.useState({})
     const [columnVisibility, setColumnVisibility] =
@@ -79,7 +87,17 @@ export function DataTable<TData, TValue>({
 
     return (
         <div className="space-y-4">
-            <DataTableToolbar table={table} searchPlaceholder={searchPlaceholder} toolbarActions={toolbarActions} />
+            <FilterBar 
+                searchPlaceholder={searchPlaceholder} 
+                searchValue={globalFilter} 
+                onSearchChange={setGlobalFilter}
+                actions={toolbarActions ? toolbarActions(table) : null}
+                advancedFilters={advancedFilters}
+                activeFilterCount={activeFilterCount}
+                onReset={onResetFilters}
+            >
+                {quickFilters}
+            </FilterBar>
             <div className="rounded-md border border-border shadow-sm bg-card overflow-hidden">
                 <Table>
                     <TableHeader className="bg-muted/30">

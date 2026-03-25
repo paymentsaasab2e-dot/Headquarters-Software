@@ -1,4 +1,3 @@
-
 "use client";
 
 import { ColumnDef } from "@tanstack/react-table";
@@ -8,6 +7,7 @@ import { DataTableRowActions } from "@/components/shared/data-table/data-table-r
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { formatDistanceToNow } from "date-fns";
+import { StatusBadge } from "@/components/shared/status-badge";
 
 export const columns: ColumnDef<Ticket>[] = [
     {
@@ -59,20 +59,9 @@ export const columns: ColumnDef<Ticket>[] = [
         accessorKey: "status",
         header: "Status",
         cell: ({ row }) => {
-            const status = row.original.status;
-            return (
-                <Badge
-                    variant={status === "OPEN" ? "default" : "secondary"}
-                    className={cn({
-                        "bg-blue-500": status === "IN_PROGRESS",
-                        "bg-gray-500": status === "CLOSED",
-                        "bg-green-500": status === "RESOLVED",
-                    })}
-                >
-                    {status}
-                </Badge>
-            );
-        },
+            const s = row.original.status as string;
+            return <StatusBadge status={s} />
+        }
     },
     {
         id: "actions",

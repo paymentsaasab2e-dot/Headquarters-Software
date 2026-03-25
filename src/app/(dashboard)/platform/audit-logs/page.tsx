@@ -4,6 +4,7 @@ import { useState, useMemo } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { StatCard } from "@/components/shared/stat-card";
 import { DataTable } from "@/components/shared/data-table/data-table";
+import { TableSection } from "@/components/shared/data-table/table-section";
 import { auditLogsData } from "@/lib/mock/audit-logs-data";
 import { AuditLog } from "@/lib/types/audit-log";
 import { Activity, CheckCircle2, XCircle, Clock, Download } from "lucide-react";
@@ -32,18 +33,12 @@ export default function AuditLogsPage() {
     // Apply Filters & Search Engine
     const filteredLogs = useMemo(() => {
         return auditLogsData.filter(log => {
-            const matchesSearch = !filters.search || 
-                log.userName.toLowerCase().includes(filters.search.toLowerCase()) ||
-                (log.companyName && log.companyName.toLowerCase().includes(filters.search.toLowerCase())) ||
-                (log.resourceId && log.resourceId.toLowerCase().includes(filters.search.toLowerCase())) ||
-                log.message.toLowerCase().includes(filters.search.toLowerCase());
-
             const matchesModule = filters.module === "ALL" || log.module === filters.module;
             const matchesAction = filters.action === "ALL" || log.action === filters.action;
             const matchesStatus = filters.status === "ALL" || log.status === filters.status;
             const matchesRole =   filters.role === "ALL" || log.role === filters.role;
 
-            return matchesSearch && matchesModule && matchesAction && matchesStatus && matchesRole;
+            return matchesModule && matchesAction && matchesStatus && matchesRole;
         });
     }, [filters]);
 
@@ -94,24 +89,22 @@ export default function AuditLogsPage() {
                 <StatCard title="Events Today" value={kpis.today.toLocaleString()} icon={<Clock className="h-4 w-4 text-blue-500" />} />
             </div>
 
-            <div className="bg-card rounded-lg border shadow-sm flex flex-col">
-                <div className="p-4 border-b flex flex-col sm:flex-row gap-4 justify-between sm:items-center">
-                    <h2 className="font-semibold text-lg">System Event Trace</h2>
-                    <AuditLogFilters 
-                        filters={filters} 
-                        onChange={setFilters} 
-                        totalActiveFilters={activeFilterCount}
-                    />
-                </div>
-
-                <div className="p-4 pb-0">
-                    <DataTable 
-                        columns={tableColumns} 
-                        data={filteredLogs} 
-                        searchPlaceholder="" // Search is handled uniquely by AuditLogFilters above it
-                    />
-                </div>
-            </div>
+            <TableSection>
+                <DataTable 
+                    columns={tableColumns} 
+                    data={filteredLogs} 
+                    searchPlaceholder="Search user, company, resource, message..."
+                    activeFilterCount={activeFilterCount}
+                    onResetFilters={() => setFilters({ search: "", module: "ALL", action: "ALL", status: "ALL", role: "ALL" })}
+                    advancedFilters={
+                        <AuditLogFilters 
+                            filters={filters} 
+                            onChange={setFilters} 
+                            totalActiveFilters={activeFilterCount}
+                        />
+                    }
+                />
+            </TableSection>
 
             <LogDetailsModal 
                 log={selectedLog} 

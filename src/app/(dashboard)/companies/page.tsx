@@ -20,6 +20,7 @@ import { CreateCompanyModal } from "@/components/companies/modals/create-company
 import { SuspendCompanyModal } from "@/components/companies/modals/suspend-company-modal";
 import { toast } from "sonner";
 import { Table } from "@tanstack/react-table";
+import { TableSection } from "@/components/shared/data-table/table-section";
 
 export default function CompaniesPage() {
     const router = useRouter();
@@ -29,7 +30,7 @@ export default function CompaniesPage() {
     // Filter State
     const [activeTab, setActiveTab] = useState<SubscriptionStatus | "ALL">("ALL");
     const [filters, setFilters] = useState<CompanyFiltersState>({
-        search: "", industry: "all", country: "all", plan: "all", module: "all"
+        industry: "all", country: "all", plan: "all", module: "all"
     });
 
     // Action State
@@ -45,10 +46,6 @@ export default function CompaniesPage() {
         return companies.filter(c => {
             if (activeTab !== "ALL" && c.subscriptionStatus !== activeTab) return false;
             
-            if (filters.search) {
-                const q = filters.search.toLowerCase();
-                if (!c.companyName.toLowerCase().includes(q) && !c.workspace.toLowerCase().includes(q)) return false;
-            }
             if (filters.industry !== "all" && c.industry !== filters.industry) return false;
             if (filters.country !== "all" && c.country !== filters.country) return false;
             if (filters.plan !== "all" && c.plan !== filters.plan) return false;
@@ -74,10 +71,6 @@ export default function CompaniesPage() {
     const tabCounts: Record<SubscriptionStatus | "ALL", number> = useMemo(() => {
         // Base filter without Tab restriction
         const baseFiltered = companies.filter(c => {
-            if (filters.search) {
-                const q = filters.search.toLowerCase();
-                if (!c.companyName.toLowerCase().includes(q) && !c.workspace.toLowerCase().includes(q)) return false;
-            }
             if (filters.industry !== "all" && c.industry !== filters.industry) return false;
             if (filters.country !== "all" && c.country !== filters.country) return false;
             if (filters.plan !== "all" && c.plan !== filters.plan) return false;
@@ -176,28 +169,32 @@ export default function CompaniesPage() {
                 <StatCard title="Renewals This Month" value={kpis.renewalsThisMonth} />
             </div>
 
-            <CompanyFilters 
-                filters={filters} 
-                setFilters={setFilters} 
-                industries={industries} 
-                countries={countries} 
-                plans={plans} 
-                modules={modules} 
-            />
-
             <CompanyTabs 
                 activeTab={activeTab} 
                 onTabChange={setActiveTab} 
                 counts={tabCounts} 
             />
 
-            <div className="flex-1 overflow-hidden">
+            <TableSection>
                 <DataTable
                     columns={columns}
                     data={filteredCompanies}
+                    searchPlaceholder="Search company, workspace..."
                     toolbarActions={renderToolbarActions}
+                    advancedFilters={
+                        <CompanyFilters 
+                            filters={filters} 
+                            setFilters={setFilters} 
+                            industries={industries} 
+                            countries={countries} 
+                            plans={plans} 
+                            modules={modules} 
+                        />
+                    }
+                    activeFilterCount={Object.entries(filters).filter(([k, v]) => v !== "" && v !== "all").length}
+                    onResetFilters={() => setFilters({ industry: "all", country: "all", plan: "all", module: "all" })}
                 />
-            </div>
+            </TableSection>
 
             <CreateCompanyModal 
                 isOpen={isCreateModalOpen} 

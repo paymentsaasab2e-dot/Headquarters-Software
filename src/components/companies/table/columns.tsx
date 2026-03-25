@@ -1,23 +1,13 @@
 "use client";
 
 import { ColumnDef } from "@tanstack/react-table";
-import { Company, SubscriptionStatus } from "@/lib/types/company";
+import { Company } from "@/lib/types/company";
+import { StatusBadge } from "@/components/shared/status-badge";
 import { DataTableColumnHeader } from "@/components/shared/data-table/data-table-column-header";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { CompanyRowActions, CompanyTableActions } from "./company-row-actions";
 import { CompanyHealthBadge } from "../components/company-health-badge";
-
-const getStatusBadgeVariant = (status: SubscriptionStatus) => {
-    switch (status) {
-        case "ACTIVE": return "default";
-        case "TRIAL": return "secondary";
-        case "PAST_DUE": return "destructive";
-        case "SUSPENDED": return "destructive";
-        case "CANCELLED": return "outline";
-        default: return "default";
-    }
-};
 
 export const getColumns = (actions: CompanyTableActions): ColumnDef<Company>[] => [
     {
@@ -89,11 +79,9 @@ export const getColumns = (actions: CompanyTableActions): ColumnDef<Company>[] =
         accessorKey: "subscriptionStatus",
         header: ({ column }) => <DataTableColumnHeader column={column} title="Status" />,
         cell: ({ row }) => {
-            const status = row.getValue("subscriptionStatus") as SubscriptionStatus;
+            const status = row.original.subscriptionStatus;
             return (
-                <Badge variant={getStatusBadgeVariant(status)}>
-                    {status.replace("_", " ")}
-                </Badge>
+                <StatusBadge status={status} />
             );
         },
     },

@@ -80,9 +80,11 @@ export function AppSidebar({ className }: { className?: string }) {
 
     return (
         <div className={cn("pb-12 bg-card text-card-foreground border-r w-64 h-full hidden lg:block", className)}>
-            <div className="flex h-16 items-center px-6 border-b">
-                <Link href="/dashboard" className="flex items-center gap-2 font-bold text-xl tracking-tight">
-                    <ShieldCheck className="h-6 w-6 text-primary" />
+            <div className="flex h-16 items-center px-6 border-b border-border/60">
+                <Link href="/dashboard" className="flex items-center gap-3 font-semibold text-lg tracking-tight hover:opacity-80 transition-opacity">
+                    <div className="flex items-center justify-center rounded-lg bg-brand h-8 w-8 shadow-sm">
+                        <ShieldCheck className="h-5 w-5 text-brand-foreground" />
+                    </div>
                     <span>SAASA B2E</span>
                 </Link>
             </div>
@@ -101,13 +103,13 @@ export function AppSidebar({ className }: { className?: string }) {
                                         key={item.href}
                                         href={item.href}
                                         className={cn(
-                                            "flex items-center gap-3 rounded-md px-4 py-2 text-sm font-medium transition-colors",
+                                            "flex items-center gap-3 rounded-md px-4 py-2.5 text-sm font-medium transition-all group border-l-2",
                                             pathname === item.href || pathname.startsWith(item.href + "/")
-                                                ? "bg-primary text-primary-foreground hover:bg-primary/90"
-                                                : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                                                ? "bg-brand-soft/50 text-brand border-brand font-semibold shadow-sm hover:bg-brand-soft"
+                                                : "text-muted-foreground hover:text-foreground hover:bg-muted border-transparent"
                                         )}
                                     >
-                                        <item.icon className="h-4 w-4" />
+                                        <item.icon className={cn("h-4 w-4 transition-colors", pathname === item.href || pathname.startsWith(item.href + "/") ? "text-brand" : "text-muted-foreground group-hover:text-foreground")} />
                                         {item.title}
                                     </Link>
                                 ))}

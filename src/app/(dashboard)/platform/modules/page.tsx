@@ -5,12 +5,10 @@ import { useRouter } from "next/navigation";
 import { PageHeader } from "@/components/layout/page-header";
 import { StatCard } from "@/components/shared/stat-card";
 import { DataTable } from "@/components/shared/data-table/data-table";
+import { TableSection } from "@/components/shared/data-table/table-section";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Package, PackageCheck, PackagePlus, Crown, PlusCircle, Search, SlidersHorizontal, AlertTriangle } from "lucide-react";
+import { Package, PackageCheck, PackagePlus, Crown, PlusCircle, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 
 import { modulesData } from "@/lib/mock/modules-data";
@@ -27,8 +25,7 @@ export default function ModulesPage() {
     const [isCreateOpen, setIsCreateOpen] = useState(false);
     const [editTarget, setEditTarget] = useState<PlatformModule | null>(null);
 
-    // Filters & Search
-    const [search, setSearch] = useState("");
+    // Filters
     const [pricingFilter, setPricingFilter] = useState("ALL");
     const [statusFilter, setStatusFilter] = useState("ALL");
     const [defaultFilter, setDefaultFilter] = useState("ALL");
@@ -38,11 +35,6 @@ export default function ModulesPage() {
 
     const filteredModules = useMemo(() => {
         return modules.filter(m => {
-            const matchesSearch = !search ||
-                m.name.toLowerCase().includes(search.toLowerCase()) ||
-                m.code.toLowerCase().includes(search.toLowerCase()) ||
-                m.category.toLowerCase().includes(search.toLowerCase());
-            
             const matchesPricing = pricingFilter === "ALL" || m.pricingType === pricingFilter;
             const matchesStatus = statusFilter === "ALL" || m.status === statusFilter;
             const matchesCategory = categoryFilter === "ALL" || m.category === categoryFilter;
@@ -50,9 +42,9 @@ export default function ModulesPage() {
                 (defaultFilter === "YES" && m.defaultEnabled) || 
                 (defaultFilter === "NO" && !m.defaultEnabled);
 
-            return matchesSearch && matchesPricing && matchesStatus && matchesCategory && matchesDefault;
+            return matchesPricing && matchesStatus && matchesCategory && matchesDefault;
         });
-    }, [modules, search, pricingFilter, statusFilter, categoryFilter, defaultFilter]);
+    }, [modules, pricingFilter, statusFilter, categoryFilter, defaultFilter]);
 
     // KPI Logic based on entire list to provide total perspective
     const kpis = {
@@ -121,115 +113,64 @@ export default function ModulesPage() {
                 <StatCard title="Enterprise Tiers" value={kpis.enterprise} icon={<Crown className="h-4 w-4 text-amber-500" />} />
             </div>
 
-            <div className="bg-card rounded-lg border shadow-sm">
-                <div className="p-4 border-b space-y-4">
-                    <div className="flex items-center justify-between">
-                        <h2 className="font-semibold text-lg flex items-center gap-2">
-                            <Blocks className="h-5 w-5 text-muted-foreground" />
-                            Module Catalog
-                        </h2>
-                        <Badge variant="secondary">{filteredModules.length} records</Badge>
-                    </div>
-
-                    {/* Filter Bar */}
-                    <div className="flex flex-col sm:flex-row gap-3">
-                        <div className="relative flex-1 max-w-sm">
-                            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                            <Input
-                                placeholder="Search modules by name, code or category..."
-                                className="pl-9"
-                                value={search}
-                                onChange={(e) => setSearch(e.target.value)}
-                            />
+            <TableSection>
+                <DataTable
+                    columns={columns}
+                    data={filteredModules}
+                    searchPlaceholder="Search modules by name, code or category..."
+                    activeFilterCount={activeFilterCount}
+                    onResetFilters={resetFilters}
+                    advancedFilters={
+                        <div className="space-y-4 pt-2">
+                            <div className="space-y-1.5">
+                                <label className="text-xs font-medium text-muted-foreground">Status</label>
+                                <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v || "ALL")}>
+                                    <SelectTrigger><SelectValue placeholder="All Statuses" /></SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="ALL">All Statuses</SelectItem>
+                                        <SelectItem value="ACTIVE">Active</SelectItem>
+                                        <SelectItem value="INACTIVE">Inactive</SelectItem>
+                                        <SelectItem value="DEPRECATED">Deprecated</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <div className="space-y-1.5">
+                                <label className="text-xs font-medium text-muted-foreground">Pricing Tier</label>
+                                <Select value={pricingFilter} onValueChange={(v) => setPricingFilter(v || "ALL")}>
+                                    <SelectTrigger><SelectValue placeholder="All Types" /></SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="ALL">All Types</SelectItem>
+                                        <SelectItem value="CORE">Core Included</SelectItem>
+                                        <SelectItem value="ADDON">Optional Add-ons</SelectItem>
+                                        <SelectItem value="ENTERPRISE">Enterprise Exclusives</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <div className="space-y-1.5">
+                                <label className="text-xs font-medium text-muted-foreground">Category</label>
+                                <Select value={categoryFilter} onValueChange={(v) => setCategoryFilter(v || "ALL")}>
+                                    <SelectTrigger><SelectValue placeholder="All Categories" /></SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="ALL">All Categories</SelectItem>
+                                        {categories.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <div className="space-y-1.5">
+                                <label className="text-xs font-medium text-muted-foreground">Default Enabled</label>
+                                <Select value={defaultFilter} onValueChange={(v) => setDefaultFilter(v || "ALL")}>
+                                    <SelectTrigger><SelectValue placeholder="Show All" /></SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="ALL">Show All</SelectItem>
+                                        <SelectItem value="YES">Yes</SelectItem>
+                                        <SelectItem value="NO">No</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
                         </div>
-
-                        <Popover>
-                            <PopoverTrigger>
-                                <div>
-                                    <Button variant="outline" className="gap-2 relative">
-                                        <SlidersHorizontal className="h-4 w-4" />
-                                        Advanced Filter
-                                        {activeFilterCount > 0 && (
-                                            <Badge variant="secondary" className="ml-1 h-5 px-1 rounded-sm text-xs">
-                                                {activeFilterCount}
-                                            </Badge>
-                                        )}
-                                    </Button>
-                                </div>
-                            </PopoverTrigger>
-                            <PopoverContent align="end" className="w-[320px] p-4">
-                                <div className="space-y-4">
-                                    <div className="flex justify-between items-center">
-                                        <h4 className="font-medium text-sm">Filters</h4>
-                                        {activeFilterCount > 0 && (
-                                            <Button variant="ghost" size="sm" onClick={resetFilters} className="h-auto p-0 text-xs text-muted-foreground">
-                                                Reset
-                                            </Button>
-                                        )}
-                                    </div>
-                                    <div className="space-y-2">
-                                        <label className="text-xs font-medium text-muted-foreground">Status</label>
-                                        <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v || "ALL")}>
-                                            <SelectTrigger><SelectValue /></SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem value="ALL">All Statuses</SelectItem>
-                                                <SelectItem value="ACTIVE">Active</SelectItem>
-                                                <SelectItem value="INACTIVE">Inactive</SelectItem>
-                                                <SelectItem value="DEPRECATED">Deprecated</SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-                                    <div className="space-y-2">
-                                        <label className="text-xs font-medium text-muted-foreground">Pricing Tier</label>
-                                        <Select value={pricingFilter} onValueChange={(v) => setPricingFilter(v || "ALL")}>
-                                            <SelectTrigger><SelectValue /></SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem value="ALL">All Types</SelectItem>
-                                                <SelectItem value="CORE">Core Included</SelectItem>
-                                                <SelectItem value="ADDON">Optional Add-ons</SelectItem>
-                                                <SelectItem value="ENTERPRISE">Enterprise Exclusives</SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-                                    <div className="space-y-2">
-                                        <label className="text-xs font-medium text-muted-foreground">Category</label>
-                                        <Select value={categoryFilter} onValueChange={(v) => setCategoryFilter(v || "ALL")}>
-                                            <SelectTrigger><SelectValue /></SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem value="ALL">All Categories</SelectItem>
-                                                {categories.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-                                    <div className="space-y-2">
-                                        <label className="text-xs font-medium text-muted-foreground">Default Enabled</label>
-                                        <Select value={defaultFilter} onValueChange={(v) => setDefaultFilter(v || "ALL")}>
-                                            <SelectTrigger><SelectValue /></SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem value="ALL">Show All</SelectItem>
-                                                <SelectItem value="YES">Yes</SelectItem>
-                                                <SelectItem value="NO">No</SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-                                </div>
-                            </PopoverContent>
-                        </Popover>
-                    </div>
-                </div>
-
-                {filteredModules.length === 0 ? (
-                    <div className="p-8 text-center text-muted-foreground flex flex-col items-center">
-                        <AlertTriangle className="h-8 w-8 mb-2 opacity-50" />
-                        <p>No modules found matching your search and filters.</p>
-                        {activeFilterCount > 0 && <Button variant="link" onClick={resetFilters} className="mt-2">Clear filters</Button>}
-                    </div>
-                ) : (
-                    <div className="p-4 border-b-0 pb-0">
-                        <DataTable columns={columns} data={filteredModules} searchPlaceholder="" />
-                    </div>
-                )}
-            </div>
+                    }
+                />
+            </TableSection>
 
             <CreateModuleModal
                 isOpen={isCreateOpen}
