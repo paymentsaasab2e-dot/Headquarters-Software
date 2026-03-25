@@ -1,0 +1,35 @@
+﻿src/app/(dashboard)/support/tickets/[id]/page.tsx(105,17): error TS2322: Type 'Element' is not assignable to type 'string'.
+src/app/(dashboard)/support/tickets/page.tsx(131,45): error TS2322: Type '{ children: Element; asChild: true; }' is not assignable to type 'IntrinsicAttributes & NativeButtonProps & Omit<WithBaseUIEvent<DetailedHTMLProps<ButtonHTMLAttributes<HTMLButtonElement>, HTMLButtonElement>>, "defaultChecked" | ... 2 more ... | "color"> & { ...; } & { ...; }'.
+  Property 'asChild' does not exist on type 'IntrinsicAttributes & NativeButtonProps & Omit<WithBaseUIEvent<DetailedHTMLProps<ButtonHTMLAttributes<HTMLButtonElement>, HTMLButtonElement>>, "defaultChecked" | ... 2 more ... | "color"> & { ...; } & { ...; }'.
+src/app/(dashboard)/support/tickets/page.tsx(148,65): error TS2322: Type 'Dispatch<SetStateAction<string>>' is not assignable to type '(value: string | null, eventDetails: SelectRootChangeEventDetails) => void'.
+  Types of parameters 'value' and 'value' are incompatible.
+    Type 'string | null' is not assignable to type 'SetStateAction<string>'.
+      Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/app/(dashboard)/support/tickets/page.tsx(160,67): error TS2322: Type 'Dispatch<SetStateAction<string>>' is not assignable to type '(value: string | null, eventDetails: SelectRootChangeEventDetails) => void'.
+  Types of parameters 'value' and 'value' are incompatible.
+    Type 'string | null' is not assignable to type 'SetStateAction<string>'.
+      Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/app/(dashboard)/support/tickets/page.tsx(172,65): error TS2322: Type 'Dispatch<SetStateAction<string>>' is not assignable to type '(value: string | null, eventDetails: SelectRootChangeEventDetails) => void'.
+  Types of parameters 'value' and 'value' are incompatible.
+    Type 'string | null' is not assignable to type 'SetStateAction<string>'.
+      Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/components/support/tickets/_components/columns.tsx(89,42): error TS2322: Type '{ children: Element; asChild: true; }' is not assignable to type 'IntrinsicAttributes & Props<unknown>'.
+  Property 'asChild' does not exist on type 'IntrinsicAttributes & Props<unknown>'.
+src/components/support/tickets/_components/columns.tsx(97,43): error TS2322: Type '{ children: Element; asChild: true; }' is not assignable to type 'IntrinsicAttributes & MenuItemProps & { inset?: boolean | undefined; variant?: "default" | "destructive" | undefined; }'.
+  Property 'asChild' does not exist on type 'IntrinsicAttributes & MenuItemProps & { inset?: boolean | undefined; variant?: "default" | "destructive" | undefined; }'.
+src/components/support/tickets/modals/assign-agent-modal.tsx(58,45): error TS2322: Type 'Dispatch<SetStateAction<string>>' is not assignable to type '(value: string | null, eventDetails: SelectRootChangeEventDetails) => void'.
+  Types of parameters 'value' and 'value' are incompatible.
+    Type 'string | null' is not assignable to type 'SetStateAction<string>'.
+      Type 'null' is not assignable to type 'SetStateAction<string>'.
+src/components/support/tickets/modals/create-ticket-modal.tsx(87,86): error TS2345: Argument of type '(f: { companyName: string; subject: string; module: string; priority: Priority; description: string; }) => { companyName: string | null; subject: string; module: string; priority: Priority; description: string; }' is not assignable to parameter of type 'SetStateAction<{ companyName: string; subject: string; module: string; priority: Priority; description: string; }>'.
+  Type '(f: { companyName: string; subject: string; module: string; priority: Priority; description: string; }) => { companyName: string | null; subject: string; module: string; priority: Priority; description: string; }' is not assignable to type '(prevState: { companyName: string; subject: string; module: string; priority: Priority; description: string; }) => { companyName: string; subject: string; module: string; priority: Priority; description: string; }'.
+    Call signature return types '{ companyName: string | null; subject: string; module: string; priority: Priority; description: string; }' and '{ companyName: string; subject: string; module: string; priority: Priority; description: string; }' are incompatible.
+      The types of 'companyName' are incompatible between these types.
+        Type 'string | null' is not assignable to type 'string'.
+          Type 'null' is not assignable to type 'string'.
+src/components/support/tickets/modals/create-ticket-modal.tsx(99,81): error TS2345: Argument of type '(f: { companyName: string; subject: string; module: string; priority: Priority; description: string; }) => { module: string | null; companyName: string; subject: string; priority: Priority; description: string; }' is not assignable to parameter of type 'SetStateAction<{ companyName: string; subject: string; module: string; priority: Priority; description: string; }>'.
+  Type '(f: { companyName: string; subject: string; module: string; priority: Priority; description: string; }) => { module: string | null; companyName: string; subject: string; priority: Priority; description: string; }' is not assignable to type '(prevState: { companyName: string; subject: string; module: string; priority: Priority; description: string; }) => { companyName: string; subject: string; module: string; priority: Priority; description: string; }'.
+    Call signature return types '{ module: string | null; companyName: string; subject: string; priority: Priority; description: string; }' and '{ companyName: string; subject: string; module: string; priority: Priority; description: string; }' are incompatible.
+      The types of 'module' are incompatible between these types.
+        Type 'string | null' is not assignable to type 'string'.
+          Type 'null' is not assignable to type 'string'.

@@ -1,0 +1,10 @@
+﻿src/components/platform/audit-logs/filters/audit-filters.tsx(63,33): error TS2322: Type '{ children: Element; asChild: true; }' is not assignable to type 'IntrinsicAttributes & NativeButtonProps & Omit<WithBaseUIEvent<DetailedHTMLProps<ButtonHTMLAttributes<HTMLButtonElement>, HTMLButtonElement>>, "className" | ... 2 more ... | "color"> & { ...; } & { ...; }'.
+  Property 'asChild' does not exist on type 'IntrinsicAttributes & NativeButtonProps & Omit<WithBaseUIEvent<DetailedHTMLProps<ButtonHTMLAttributes<HTMLButtonElement>, HTMLButtonElement>>, "className" | ... 2 more ... | "color"> & { ...; } & { ...; }'.
+src/components/platform/audit-logs/table/columns.tsx(10,18): error TS2307: Cannot find module 'next/next/link' or its corresponding type declarations.
+src/components/platform/audit-logs/table/columns.tsx(125,38): error TS2322: Type '{ children: Element; asChild: true; }' is not assignable to type 'IntrinsicAttributes & Props<unknown>'.
+  Property 'asChild' does not exist on type 'IntrinsicAttributes & Props<unknown>'.
+src/lib/mock/audit-logs-data.ts(605,25): error TS2304: Cannot find name 'AuditLogStatus'.
+src/lib/mock/audit-logs-data.ts(606,24): error TS2304: Cannot find name 'AuditLogModule'.
+src/lib/mock/audit-logs-data.ts(607,24): error TS2304: Cannot find name 'AuditLogAction'.
+src/lib/mock/audit-logs-data.ts(615,52): error TS2304: Cannot find name 'AuditLogModule'.
+src/lib/mock/audit-logs-data.ts(616,52): error TS2304: Cannot find name 'AuditLogAction'.
