@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Download, Upload } from "lucide-react";
 import { toast } from "sonner";
@@ -10,7 +10,6 @@ import { StatCard } from "@/components/shared/stat-card";
 import { DataTable } from "@/components/shared/data-table/data-table";
 import { Button } from "@/components/ui/button";
 
-import { mockLeads } from "@/lib/mock/leads-data";
 import { Lead, LeadStage } from "@/lib/types/lead";
 
 import { LeadsTabs } from "@/components/crm/leads/components/leads-tabs";
@@ -24,10 +23,23 @@ import { EditLeadModal } from "@/components/crm/leads/modals/edit-lead-modal";
 import { FollowUpModal } from "@/components/crm/leads/modals/followup-modal";
 import { NoteModal } from "@/components/crm/leads/modals/note-modal";
 import { ImportModal } from "@/components/crm/leads/modals/import-modal";
+import { CreateDealModal } from "@/components/crm/deals/modals/create-deal-modal";
+import { CreateProposalModal } from "@/components/crm/proposals/modals/create-proposal-modal";
+import { downloadLeadsCsv } from "@/lib/crm-utils";
+import { useControlRoomStore } from "@/lib/control-room-store";
 
 export default function LeadsPage() {
   const router = useRouter();
-  const [leads, setLeads] = useState<Lead[]>(mockLeads);
+  const {
+    addLead,
+    addDeal,
+    addProposal,
+    convertLeadToCustomer,
+    deleteLead,
+    state,
+    updateLead,
+  } = useControlRoomStore();
+  const leads = state.leads;
 
   // States for Tabs and Filters
   const [activeTab, setActiveTab] = useState<LeadStage | "ALL">("ALL");
@@ -39,6 +51,8 @@ export default function LeadsPage() {
   const [editLead, setEditLead] = useState<Lead | null>(null);
   const [followUpLead, setFollowUpLead] = useState<Lead | null>(null);
   const [noteLead, setNoteLead] = useState<Lead | null>(null);
+  const [dealLead, setDealLead] = useState<Lead | null>(null);
+  const [proposalLead, setProposalLead] = useState<Lead | null>(null);
 
   // Extract unique options for filters from all leads
   const filterOptions = useMemo(() => {
@@ -106,8 +120,9 @@ export default function LeadsPage() {
 
   // Actions Callbacks
   const handleExport = () => {
+    downloadLeadsCsv(filteredLeads);
     toast.success("Leads exported successfully", {
-      description: "A CSV file has been downloaded."
+      description: `${filteredLeads.length} lead records were downloaded to CSV.`
     });
   };
 
@@ -120,18 +135,18 @@ export default function LeadsPage() {
       nextFollowUp: new Date(Date.now() + 86400000).toISOString(),
       createdAt: new Date().toISOString(),
     };
-    setLeads([newLead, ...leads]);
+    addLead(newLead);
     toast.success("Lead created successfully");
   };
 
   const handleUpdateLead = (updatedLead: Lead) => {
-    setLeads(leads.map(l => l.id === updatedLead.id ? updatedLead : l));
+    updateLead(updatedLead.id, updatedLead);
   };
 
   const handleDeleteLead = (id: string, name: string) => {
-    setLeads(leads.filter(l => l.id !== id));
-    toast.error("Lead deleted", {
-      description: `${name} has been removed permanently.`
+    deleteLead(id);
+    toast.success("Lead removed", {
+      description: `${name} was removed from the CRM queue.`,
     });
   };
 
@@ -141,8 +156,8 @@ export default function LeadsPage() {
     onEditLead: setEditLead,
     onScheduleFollowUp: setFollowUpLead,
     onAddNote: setNoteLead,
-    onCreateDeal: (lead) => toast.info(`Redirecting to create deal for ${lead.companyName}...`),
-    onCreateProposal: (lead) => toast.info(`Redirecting to create proposal for ${lead.companyName}...`),
+    onCreateDeal: setDealLead,
+    onCreateProposal: setProposalLead,
     onConvertCustomer: setConvertLead,
     onDeleteLead: handleDeleteLead,
   });
@@ -207,6 +222,10 @@ export default function LeadsPage() {
             }
             activeFilterCount={activeFilterCount}
             onResetFilters={() => setFilters(defaultFilters)}
+            emptyTitle="No leads captured yet"
+            emptyDescription="Import a file or create the first lead to start the SAASA sales pipeline."
+            noResultsTitle="No leads match these filters"
+            noResultsDescription="Try a different owner, source, country, or deal-value range."
           />
         </TableSection>
       </div>
@@ -244,12 +263,55 @@ export default function LeadsPage() {
           lead={convertLead}
           open={!!convertLead}
           onOpenChange={(open) => !open && setConvertLead(null)}
-          onSuccess={(l) => {
-             // Example of updating lead status to WON upon conversion
-             handleUpdateLead({...l, stage: "CLOSED_WON"});
+          onSuccess={(input) => {
+             if (!convertLead) return;
+             const result = convertLeadToCustomer(convertLead.id, input);
+             if (result) {
+               toast.success("Lead converted to customer", {
+                 description: `${result.company.companyName} now appears in Companies and Billing.`,
+               });
+             }
+             setConvertLead(null);
           }}
         />
       )}
+
+      <CreateDealModal
+        open={dealLead !== null}
+        onOpenChange={(open) => !open && setDealLead(null)}
+        initialLead={dealLead}
+        onSuccess={(deal) => {
+          if (!dealLead) return;
+          addDeal({
+            ...deal,
+            leadId: dealLead.id,
+            contactPerson: dealLead.leadName,
+          });
+          updateLead(dealLead.id, { stage: deal.stage, status: "ACTIVE" });
+          setDealLead(null);
+          toast.success("Lead converted to deal", {
+            description: `${deal.companyName} now has an active deal in the pipeline.`,
+          });
+        }}
+      />
+
+      <CreateProposalModal
+        isOpen={proposalLead !== null}
+        onClose={() => setProposalLead(null)}
+        initialLead={proposalLead}
+        onSuccess={(proposal) => {
+          if (!proposalLead) return;
+          addProposal({
+            ...proposal,
+            dealId: proposalLead.id,
+          });
+          updateLead(proposalLead.id, { stage: "PROPOSAL_SENT", status: "ACTIVE" });
+          setProposalLead(null);
+          toast.success("Proposal draft created", {
+            description: `${proposal.proposalNumber} is ready for ${proposal.companyName}.`,
+          });
+        }}
+      />
     </div>
   );
 }

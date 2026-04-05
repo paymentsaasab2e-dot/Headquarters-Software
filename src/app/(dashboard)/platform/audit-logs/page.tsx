@@ -10,6 +10,7 @@ import { AuditLog } from "@/lib/types/audit-log";
 import { Activity, CheckCircle2, XCircle, Clock, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { isToday } from "date-fns";
+import { downloadCsvFile } from "@/lib/file-download";
 
 import { getAuditColumns } from "@/components/platform/audit-logs/table/columns";
 import { LogDetailsModal } from "@/components/platform/audit-logs/modals/log-details-modal";
@@ -18,7 +19,6 @@ import { AuditLogFilters, AuditFilterState } from "@/components/platform/audit-l
 export default function AuditLogsPage() {
     const [selectedLog, setSelectedLog] = useState<AuditLog | null>(null);
     const [filters, setFilters] = useState<AuditFilterState>({
-        search: "",
         module: "ALL",
         action: "ALL",
         status: "ALL",
@@ -51,20 +51,23 @@ export default function AuditLogsPage() {
     };
 
     const handleExportCSV = () => {
-        const headers = ["Timestamp", "User", "Role", "Company", "Module", "Action", "Resource Type", "Resource ID", "IP", "Status", "Message"];
-        const csvContent = "data:text/csv;charset=utf-8," 
-            + headers.join(",") + "\n"
-            + filteredLogs.map(l => {
-                return `"${l.timestamp}","${l.userName}","${l.role}","${l.companyName || '-'}","${l.module}","${l.action}","${l.resourceType || '-'}","${l.resourceId || '-'}","${l.ipAddress}","${l.status}","${l.message}"`;
-            }).join("\n");
-        
-        const encodedUri = encodeURI(csvContent);
-        const link = document.createElement("a");
-        link.setAttribute("href", encodedUri);
-        link.setAttribute("download", `audit_logs_export_${new Date().getTime()}.csv`);
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
+        downloadCsvFile(
+            `audit_logs_export_${new Date().getTime()}.csv`,
+            ["Timestamp", "User", "Role", "Company", "Module", "Action", "Resource Type", "Resource ID", "IP", "Status", "Message"],
+            filteredLogs.map((log) => [
+                log.timestamp,
+                log.userName,
+                log.role,
+                log.companyName || "-",
+                log.module,
+                log.action,
+                log.resourceType || "-",
+                log.resourceId || "-",
+                log.ipAddress,
+                log.status,
+                log.message,
+            ])
+        );
     };
 
     const tableColumns = getAuditColumns((log) => setSelectedLog(log));
@@ -94,13 +97,16 @@ export default function AuditLogsPage() {
                     columns={tableColumns} 
                     data={filteredLogs} 
                     searchPlaceholder="Search user, company, resource, message..."
+                    emptyTitle="No audit events yet"
+                    emptyDescription="Platform actions, permission changes, and operational events will be logged here."
+                    noResultsTitle="No matching audit events"
+                    noResultsDescription="Adjust the search or clear one of the filters to broaden the audit timeline."
                     activeFilterCount={activeFilterCount}
-                    onResetFilters={() => setFilters({ search: "", module: "ALL", action: "ALL", status: "ALL", role: "ALL" })}
+                    onResetFilters={() => setFilters({ module: "ALL", action: "ALL", status: "ALL", role: "ALL" })}
                     advancedFilters={
                         <AuditLogFilters 
                             filters={filters} 
-                            onChange={setFilters} 
-                            totalActiveFilters={activeFilterCount}
+                            onChange={setFilters}
                         />
                     }
                 />

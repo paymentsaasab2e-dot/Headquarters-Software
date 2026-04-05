@@ -3,6 +3,7 @@
 import * as React from "react"
 import { Menu as MenuPrimitive } from "@base-ui/react/menu"
 
+import { Button } from "./button"
 import { cn } from "@/lib/utils"
 import { ChevronRightIcon, CheckIcon } from "lucide-react"
 
@@ -14,8 +15,64 @@ function DropdownMenuPortal({ ...props }: MenuPrimitive.Portal.Props) {
   return <MenuPrimitive.Portal data-slot="dropdown-menu-portal" {...props} />
 }
 
-function DropdownMenuTrigger({ ...props }: MenuPrimitive.Trigger.Props) {
-  return <MenuPrimitive.Trigger data-slot="dropdown-menu-trigger" {...props} />
+type DropdownMenuTriggerProps = MenuPrimitive.Trigger.Props & {
+  asChild?: boolean
+}
+
+function isSingleReactElement(
+  children: React.ReactNode
+): children is React.ReactElement<{ children?: React.ReactNode }> {
+  return React.Children.count(children) === 1 && React.isValidElement(children)
+}
+
+function isButtonLikeTriggerChild(
+  child: React.ReactElement
+) {
+  return child.type === "button" || child.type === Button
+}
+
+function DropdownMenuTrigger({
+  asChild = false,
+  children,
+  nativeButton,
+  render,
+  ...props
+}: DropdownMenuTriggerProps) {
+  if (
+    !render &&
+    isSingleReactElement(children) &&
+    (asChild || isButtonLikeTriggerChild(children))
+  ) {
+    const inferredNativeButton =
+      nativeButton ??
+      (typeof children.type === "string"
+        ? children.type === "button"
+        : children.type === Button
+          ? true
+          : undefined)
+
+    return (
+      <MenuPrimitive.Trigger
+        data-slot="dropdown-menu-trigger"
+        nativeButton={inferredNativeButton}
+        render={children}
+        {...props}
+      >
+        {children.props.children}
+      </MenuPrimitive.Trigger>
+    )
+  }
+
+  return (
+    <MenuPrimitive.Trigger
+      data-slot="dropdown-menu-trigger"
+      nativeButton={nativeButton}
+      render={render}
+      {...props}
+    >
+      {children}
+    </MenuPrimitive.Trigger>
+  )
 }
 
 function DropdownMenuContent({

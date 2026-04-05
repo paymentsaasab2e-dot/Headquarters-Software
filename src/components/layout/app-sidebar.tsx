@@ -3,77 +3,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
-import {
-    LayoutDashboard, Users, UserSquare, Handshake, FileText,
-    Building2, CreditCard, Receipt, Wallet,
-    Settings, Box, Layers, Headset,
-    ShieldCheck, UserCog, History
-} from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
-
-interface SidebarItem {
-    title: string;
-    href: string;
-    icon: React.ElementType;
-}
-
-interface SidebarGroup {
-    title: string;
-    items: SidebarItem[];
-}
-
-const navGroups: SidebarGroup[] = [
-    {
-        title: "",
-        items: [
-            { title: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-        ]
-    },
-    {
-        title: "CRM",
-        items: [
-            { title: "Leads", href: "/crm/leads", icon: UserSquare },
-            { title: "Deals", href: "/crm/deals", icon: Handshake },
-            { title: "Proposals", href: "/crm/proposals", icon: FileText },
-        ]
-    },
-    {
-        title: "Companies",
-        items: [
-            { title: "All Companies", href: "/companies", icon: Building2 },
-        ]
-    },
-    {
-        title: "Billing & Subscriptions",
-        items: [
-            { title: "Plans", href: "/billing/plans", icon: Layers },
-            { title: "Subscriptions", href: "/subscriptions", icon: CreditCard },
-            { title: "Invoices", href: "/billing/invoices", icon: Receipt },
-            { title: "Payments", href: "/billing/payments", icon: Wallet },
-        ]
-    },
-    {
-        title: "Platform",
-        items: [
-            { title: "Modules", href: "/platform/modules", icon: Box },
-            { title: "Audit Logs", href: "/platform/audit-logs", icon: History },
-            { title: "Settings", href: "/platform/settings", icon: Settings },
-        ]
-    },
-    {
-        title: "Support",
-        items: [
-            { title: "Tickets", href: "/support/tickets", icon: Headset },
-        ]
-    },
-    {
-        title: "Security",
-        items: [
-            { title: "Roles", href: "/security/roles", icon: UserCog },
-        ]
-    }
-];
+import { CONTROL_ROOM_NAV_GROUPS } from "@/lib/control-room-navigation";
 
 export function AppSidebar({ className }: { className?: string }) {
     const pathname = usePathname();
@@ -88,9 +21,9 @@ export function AppSidebar({ className }: { className?: string }) {
                     <span>SAASA B2E</span>
                 </Link>
             </div>
-            <ScrollArea className="h-[calc(100vh-4rem)]">
+            <ScrollArea className="h-[calc(100dvh-4rem)]">
                 <div className="space-y-4 py-4">
-                    {navGroups.map((group, i) => (
+                    {CONTROL_ROOM_NAV_GROUPS.map((group, i) => (
                         <div key={i} className="px-3 py-2">
                             {group.title && (
                                 <h2 className="mb-2 px-4 text-xs font-semibold tracking-tight text-muted-foreground uppercase">
@@ -114,7 +47,7 @@ export function AppSidebar({ className }: { className?: string }) {
                                     </Link>
                                 ))}
                             </div>
-                            {i < navGroups.length - 1 && <Separator className="mt-4" />}
+                            {i < CONTROL_ROOM_NAV_GROUPS.length - 1 && <Separator className="mt-4" />}
                         </div>
                     ))}
                 </div>

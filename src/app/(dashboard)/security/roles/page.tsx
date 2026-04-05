@@ -3,7 +3,6 @@
 import { useState, useMemo } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { StatCard } from "@/components/shared/stat-card";
-import { rolesData } from "@/lib/mock/roles-data";
 import { Role } from "@/lib/types/role";
 import { Shield, ShieldCheck, ShieldPlus, ShieldX, Plus } from "lucide-react";
 import { DataTable } from "@/components/shared/data-table/data-table";
@@ -14,9 +13,10 @@ import { EditRoleModal } from "@/components/security/roles/modals/edit-role-moda
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
+import { useControlRoomStore } from "@/lib/control-room-store";
 
 export default function RolesPage() {
-    const [roles, setRoles] = useState<Role[]>(rolesData);
+    const { addRole, deleteRole, state, updateRole } = useControlRoomStore();
     
     // Modal States
     const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -26,6 +26,7 @@ export default function RolesPage() {
     const [fScope, setFScope] = useState("ALL");
     const [fStatus, setFStatus] = useState("ALL");
     const [fType, setFType] = useState("ALL");
+    const roles = state.roles;
     
     const activeFiltersCount = (fScope !== "ALL" ? 1 : 0) + (fStatus !== "ALL" ? 1 : 0) + (fType !== "ALL" ? 1 : 0);
 
@@ -58,23 +59,22 @@ export default function RolesPage() {
 
     // Handlers
     const handleCreateRole = (newRolePart: Partial<Role>) => {
-        // Mock generation ID
         const fullRole: Role = {
              ...newRolePart as Role,
-             id: Math.random().toString(36).substr(2, 9)
+             id: `role-${Math.random().toString(36).slice(2, 10)}`
         };
-        setRoles([fullRole, ...roles]);
+        addRole(fullRole);
     };
 
     const handleEditRole = (updatedRole: Role) => {
-        setRoles(roles.map(r => r.id === updatedRole.id ? updatedRole : r));
+        updateRole(updatedRole.id, updatedRole);
     };
 
     const handleDeleteRole = (role: Role) => {
         if (role.isSystem) return toast.error("System roles cannot be deleted.");
         if (role.usersCount > 0) return toast.error("Role contains active mappings. Cannot delete.");
         
-        setRoles(roles.filter(r => r.id !== role.id));
+        deleteRole(role.id);
         toast.info(`Custom Role ${role.name} archived.`);
     };
 

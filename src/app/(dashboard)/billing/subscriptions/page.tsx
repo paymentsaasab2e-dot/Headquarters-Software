@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useMemo } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Plus, Download, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 
@@ -13,26 +13,90 @@ import { DataTable } from "@/components/shared/data-table/data-table";
 import { TableSection } from "@/components/shared/data-table/table-section";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-import { subscriptionsData } from "@/lib/mock/subscriptions-data";
 import { Subscription, SubscriptionStatus } from "@/lib/types/subscription";
+import { downloadCsvFile } from "@/lib/file-download";
+import { buildSubscriptionExportRows } from "@/lib/billing-utils";
 
 import { SubscriptionTabs } from "@/components/billing/subscriptions/components/subscription-tabs";
 import { getSubscriptionColumns } from "@/components/billing/subscriptions/table/columns";
 import { CreateSubscriptionModal } from "@/components/billing/subscriptions/modals/create-subscription-modal";
 import { CancelSubscriptionModal } from "@/components/billing/subscriptions/modals/cancel-subscription-modal";
+import { EditSubscriptionModal } from "@/components/billing/subscriptions/modals/edit-subscription-modal";
 
 import {
     Users, CreditCard, TrendingUp, AlertCircle, Activity
 } from "lucide-react";
+import { useControlRoomStore } from "@/lib/control-room-store";
 
 export default function SubscriptionsPage() {
+    const pathname = usePathname();
     const router = useRouter();
-    const [subs, setSubs] = useState<Subscription[]>(subscriptionsData);
+    const searchParams = useSearchParams();
+    const { state, addSubscription, deleteSubscription, updateSubscription } = useControlRoomStore();
     const [activeTab, setActiveTab] = useState<SubscriptionStatus | "ALL">("ALL");
     const [planFilter, setPlanFilter] = useState("all");
     const [cycleFilter, setCycleFilter] = useState("all");
+    const [filtersReady, setFiltersReady] = useState(false);
     const [isCreateOpen, setIsCreateOpen] = useState(false);
     const [cancelTarget, setCancelTarget] = useState<Subscription | null>(null);
+    const [editTarget, setEditTarget] = useState<Subscription | null>(null);
+    const subs = state.subscriptions;
+
+    useEffect(() => {
+        const status = (searchParams.get("status") ?? "").toUpperCase();
+        const plan = searchParams.get("plan");
+        const billingCycle = searchParams.get("billingCycle");
+
+        setActiveTab(
+            status === "ACTIVE" ||
+                status === "TRIAL" ||
+                status === "PAST_DUE" ||
+                status === "SUSPENDED" ||
+                status === "CANCELLED"
+                ? status
+                : "ALL"
+        );
+        setPlanFilter(plan ?? "all");
+        setCycleFilter(
+            billingCycle === "MONTHLY" || billingCycle === "YEARLY"
+                ? billingCycle
+                : "all"
+        );
+        setFiltersReady(true);
+    }, [searchParams]);
+
+    useEffect(() => {
+        if (!filtersReady) {
+            return;
+        }
+
+        const nextParams = new URLSearchParams(searchParams.toString());
+
+        if (activeTab === "ALL") {
+            nextParams.delete("status");
+        } else {
+            nextParams.set("status", activeTab);
+        }
+
+        if (planFilter === "all") {
+            nextParams.delete("plan");
+        } else {
+            nextParams.set("plan", planFilter);
+        }
+
+        if (cycleFilter === "all") {
+            nextParams.delete("billingCycle");
+        } else {
+            nextParams.set("billingCycle", cycleFilter);
+        }
+
+        const nextQuery = nextParams.toString();
+        const currentQuery = searchParams.toString();
+
+        if (nextQuery !== currentQuery) {
+            router.replace(nextQuery ? `${pathname}?${nextQuery}` : pathname, { scroll: false });
+        }
+    }, [activeTab, cycleFilter, filtersReady, pathname, planFilter, router, searchParams]);
 
     // KPI metrics
     const totalSubs = subs.length;
@@ -62,27 +126,43 @@ export default function SubscriptionsPage() {
     }, [subs, activeTab, planFilter, cycleFilter]);
 
     const handleCreateSuccess = (newSub: Subscription) => {
-        setSubs(prev => [newSub, ...prev]);
+        addSubscription(newSub);
         setIsCreateOpen(false);
     };
 
     const handleCancelSuccess = (updated: Subscription) => {
-        setSubs(prev => prev.map(s => s.id === updated.id ? updated : s));
+        updateSubscription(updated.id, updated);
         setCancelTarget(null);
     };
 
+    const handleExport = () => {
+        downloadCsvFile(
+            "subscriptions.csv",
+            ["Company", "Plan", "Billing Cycle", "Status", "Amount", "MRR", "Users Used", "Users Limit", "Renewal Date", "Auto Renew"],
+            buildSubscriptionExportRows(filteredSubs)
+        );
+        toast.success("Subscriptions exported", {
+            description: `${filteredSubs.length} records downloaded.`,
+        });
+    };
+
     const handleView = (sub: Subscription) => router.push(`/billing/subscriptions/${sub.id}`);
-    const handleEdit = (sub: Subscription) => toast.info("Edit", { description: `Editing ${sub.companyName}` });
+    const handleEdit = (sub: Subscription) => setEditTarget(sub);
     const handleRetryPayment = (sub: Subscription) => {
-        setSubs(prev => prev.map(s => s.id === sub.id ? { ...s, status: "ACTIVE" as SubscriptionStatus, lastPaymentStatus: "SUCCESS" } : s));
+        updateSubscription(sub.id, {
+            ...sub,
+            status: "ACTIVE" as SubscriptionStatus,
+            lastPaymentStatus: "SUCCESS",
+            lastPaymentDate: new Date().toISOString().split("T")[0],
+        });
         toast.success("Payment retried successfully!");
     };
     const handleDelete = (sub: Subscription) => {
-        setSubs(prev => prev.filter(s => s.id !== sub.id));
+        deleteSubscription(sub.id);
         toast.success("Subscription deleted.");
     };
     const handleToggleAutoRenew = (sub: Subscription, val: boolean) => {
-        setSubs(prev => prev.map(s => s.id === sub.id ? { ...s, autoRenew: val } : s));
+        updateSubscription(sub.id, { autoRenew: val });
         toast.success(`Auto-renew ${val ? "enabled" : "disabled"} for ${sub.companyName}.`);
     };
 
@@ -104,7 +184,7 @@ export default function SubscriptionsPage() {
                 description="Manage tenant subscription lifecycle, billing, and plan changes."
                 action={
                     <div className="flex gap-2">
-                        <Button variant="outline">
+                        <Button variant="outline" onClick={handleExport}>
                             <Download className="h-4 w-4 mr-2" /> Export
                         </Button>
                         <Button onClick={() => setIsCreateOpen(true)}>
@@ -130,6 +210,10 @@ export default function SubscriptionsPage() {
                     columns={columns} 
                     data={filteredSubs} 
                     searchPlaceholder="Search company..."
+                    emptyTitle="No subscriptions yet"
+                    emptyDescription="Tenant billing records, trials, renewals, and plan activity will appear here."
+                    noResultsTitle="No matching subscriptions"
+                    noResultsDescription="Clear one or more filters to restore the full subscription portfolio."
                     activeFilterCount={(planFilter !== "all" ? 1 : 0) + (cycleFilter !== "all" ? 1 : 0)}
                     onResetFilters={() => { setPlanFilter("all"); setCycleFilter("all"); }}
                     advancedFilters={
@@ -163,6 +247,15 @@ export default function SubscriptionsPage() {
             {/* Modals */}
             <CreateSubscriptionModal isOpen={isCreateOpen} onClose={() => setIsCreateOpen(false)} onSuccess={handleCreateSuccess} />
             <CancelSubscriptionModal isOpen={!!cancelTarget} onClose={() => setCancelTarget(null)} subscription={cancelTarget} onSuccess={handleCancelSuccess} />
+            <EditSubscriptionModal
+                isOpen={!!editTarget}
+                onClose={() => setEditTarget(null)}
+                subscription={editTarget}
+                onSuccess={(updated) => {
+                    updateSubscription(updated.id, updated);
+                    setEditTarget(null);
+                }}
+            />
         </div>
     );
 }

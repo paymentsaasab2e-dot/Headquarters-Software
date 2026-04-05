@@ -101,7 +101,7 @@ export const getInvoiceColumns = (actions: InvoiceTableActions): ColumnDef<Invoi
             const inv = row.original;
             return (
                 <DropdownMenu>
-                    <DropdownMenuTrigger>
+                    <DropdownMenuTrigger asChild>
                         <Button variant="ghost" className="h-8 w-8 p-0">
                             <span className="sr-only">Open menu</span>
                             <MoreHorizontal className="h-4 w-4" />
@@ -117,7 +117,7 @@ export const getInvoiceColumns = (actions: InvoiceTableActions): ColumnDef<Invoi
                             </DropdownMenuItem>
                         )}
                         <DropdownMenuItem onClick={() => actions.onDownload(inv)}>
-                            <Download className="mr-2 h-4 w-4 text-muted-foreground" /> Download PDF
+                            <Download className="mr-2 h-4 w-4 text-muted-foreground" /> Download Invoice
                         </DropdownMenuItem>
                         {(inv.status === InvoiceStatus.DRAFT || inv.status === InvoiceStatus.SENT) && (
                             <DropdownMenuItem onClick={() => actions.onSend(inv)}>

@@ -78,8 +78,15 @@ export function DealCard({ deal, onClick, onEdit, onSchedule, onNote, onWon, onL
                         ${(deal.value / 1000).toFixed(1)}k
                     </Badge>
                     <DropdownMenu>
-                        <DropdownMenuTrigger>
-                            <MoreHorizontal className="h-4 w-4 text-muted-foreground hover:text-foreground cursor-pointer" />
+                        <DropdownMenuTrigger asChild>
+                            <button
+                                type="button"
+                                className="inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                                onClick={(event) => event.stopPropagation()}
+                            >
+                                <MoreHorizontal className="h-4 w-4" />
+                                <span className="sr-only">Open deal actions</span>
+                            </button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
                             <DropdownMenuItem onClick={() => onEdit?.(deal)}>

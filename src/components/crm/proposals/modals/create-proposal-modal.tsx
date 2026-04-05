@@ -16,6 +16,8 @@ import { Separator } from "@/components/ui/separator";
 import { toast } from "sonner";
 import { Loader2, DollarSign, Users, Briefcase, FileText } from "lucide-react";
 import { Proposal } from "@/lib/types/proposal";
+import { Lead } from "@/lib/types/lead";
+import { createProposalFromLead } from "@/lib/crm-utils";
 
 const formSchema = z.object({
   companyName: z.string().min(2, "Company name is required"),
@@ -36,39 +38,84 @@ const formSchema = z.object({
 type FormValues = z.infer<typeof formSchema>;
 
 const AVAILABLE_MODULES = [
-    "CRM",
-    "Billing",
-    "HRMS",
-    "Project Management",
-    "Support Desk"
+    "Recruitment",
+    "Employee Management",
+    "Payroll",
+    "LMS",
+    "Analytics",
+    "Job Portal",
+    "Time & Attendance"
 ];
 
 interface CreateProposalModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess?: (proposal: Proposal) => void;
+  initialProposal?: Proposal | null;
+  initialLead?: Lead | null;
 }
 
-export function CreateProposalModal({ isOpen, onClose, onSuccess }: CreateProposalModalProps) {
+function getDefaultValues(initialProposal?: Proposal | null, initialLead?: Lead | null): FormValues {
+  if (initialProposal) {
+    return {
+      companyName: initialProposal.companyName,
+      dealId: initialProposal.dealId,
+      proposalTitle: `${initialProposal.companyName} subscription proposal`,
+      plan: initialProposal.plan,
+      modules: initialProposal.modules,
+      usersCount: initialProposal.usersCount,
+      billingCycle: initialProposal.billingCycle,
+      baseAmount: initialProposal.amount,
+      discount: initialProposal.discount,
+      tax: initialProposal.tax,
+      validUntil: initialProposal.validUntil,
+      internalNotes: "",
+      terms: "Standard 30-day payment terms apply. Confidentiality agreement active.",
+    };
+  }
+
+  if (initialLead) {
+    const proposal = createProposalFromLead(initialLead);
+    return {
+      companyName: proposal.companyName,
+      dealId: proposal.dealId,
+      proposalTitle: `${proposal.companyName} commercial proposal`,
+      plan: proposal.plan,
+      modules: proposal.modules,
+      usersCount: proposal.usersCount,
+      billingCycle: proposal.billingCycle,
+      baseAmount: proposal.amount,
+      discount: proposal.discount,
+      tax: proposal.tax,
+      validUntil: proposal.validUntil,
+      internalNotes: `Generated from CRM lead ${initialLead.leadName}.`,
+      terms: "Standard 30-day payment terms apply. Confidentiality agreement active.",
+    };
+  }
+
+  return {
+    companyName: "",
+    dealId: "",
+    proposalTitle: "",
+    plan: "",
+    modules: [],
+    usersCount: 1,
+    billingCycle: "MONTHLY",
+    baseAmount: 0,
+    discount: 0,
+    tax: 0,
+    validUntil: "",
+    internalNotes: "",
+    terms: "Standard 30-day payment terms apply. Confidentiality agreement active.",
+  };
+}
+
+export function CreateProposalModal({ isOpen, onClose, onSuccess, initialProposal, initialLead }: CreateProposalModalProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
-    defaultValues: {
-      companyName: "",
-      dealId: "",
-      proposalTitle: "",
-      plan: "",
-      modules: [],
-      usersCount: 1,
-      billingCycle: "MONTHLY",
-      baseAmount: 0,
-      discount: 0,
-      tax: 0,
-      validUntil: "",
-      internalNotes: "",
-      terms: "Standard 30-day payment terms apply. Confidentiality agreement active.",
-    },
+    defaultValues: getDefaultValues(initialProposal, initialLead),
   });
 
   const { watch, setValue, formState: { errors } } = form;
@@ -80,19 +127,21 @@ export function CreateProposalModal({ isOpen, onClose, onSuccess }: CreatePropos
   const finalAmount = (baseAmount - discount) + tax;
 
   useEffect(() => {
-      if (!isOpen) {
-          form.reset();
+      if (isOpen) {
+          form.reset(getDefaultValues(initialProposal, initialLead));
+      } else {
+          form.reset(getDefaultValues(null, null));
       }
-  }, [isOpen, form]);
+  }, [isOpen, form, initialLead, initialProposal]);
 
   const onSubmit = async (data: FormValues) => {
     setIsSubmitting(true);
     
     // Simulate API delay
     setTimeout(() => {
-        const newProposal: Proposal = {
-            id: Math.random().toString(36).substr(2, 9),
-            proposalNumber: `PROP-${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`,
+        const nextProposal: Proposal = {
+            id: initialProposal?.id || Math.random().toString(36).substr(2, 9),
+            proposalNumber: initialProposal?.proposalNumber || `PROP-${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`,
             companyName: data.companyName,
             dealId: data.dealId || "",
             plan: data.plan,
@@ -104,16 +153,16 @@ export function CreateProposalModal({ isOpen, onClose, onSuccess }: CreatePropos
             tax: data.tax,
             total: finalAmount,
             validUntil: data.validUntil,
-            status: "DRAFT",
-            createdAt: new Date().toISOString().split('T')[0],
-            createdBy: "Current User",
+            status: initialProposal?.status || "DRAFT",
+            createdAt: initialProposal?.createdAt || new Date().toISOString().split('T')[0],
+            createdBy: initialProposal?.createdBy || initialLead?.owner || "Current User",
         };
 
-        toast.success("Proposal created successfully", {
-            description: `Draft saved for ${data.companyName}.`
+        toast.success(initialProposal ? "Proposal updated successfully" : "Proposal created successfully", {
+            description: `${initialProposal ? "Saved changes for" : "Draft saved for"} ${data.companyName}.`
         });
         
-        onSuccess?.(newProposal);
+        onSuccess?.(nextProposal);
         setIsSubmitting(false);
         onClose();
     }, 800);
@@ -163,15 +212,15 @@ export function CreateProposalModal({ isOpen, onClose, onSuccess }: CreatePropos
                     </h3>
                     
                     <div className="grid grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                            <Label>Subscription Plan <span className="text-destructive">*</span></Label>
-                            <Select onValueChange={(v) => setValue("plan", v as any)}>
+                    <div className="space-y-2">
+                        <Label>Subscription Plan <span className="text-destructive">*</span></Label>
+                            <Select value={watch("plan")} onValueChange={(v) => { if (v) setValue("plan", v as any); }}>
                                 <SelectTrigger>
                                     <SelectValue placeholder="Select Plan" />
                                 </SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="Starter">Starter Plan</SelectItem>
-                                    <SelectItem value="Pro">Pro Plan</SelectItem>
+                                    <SelectItem value="Growth">Growth Plan</SelectItem>
                                     <SelectItem value="Enterprise">Enterprise Plan</SelectItem>
                                 </SelectContent>
                             </Select>

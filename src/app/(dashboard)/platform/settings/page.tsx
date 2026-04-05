@@ -1,5 +1,7 @@
 "use client";
 
+import { useMemo } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { PageHeader } from "@/components/layout/page-header";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
@@ -12,7 +14,32 @@ import {
   SecuritySettingsTab,
 } from "@/components/platform/settings";
 
+const ALLOWED_TABS = new Set([
+  "general",
+  "branding",
+  "email",
+  "notifications",
+  "payments",
+  "api-keys",
+  "security",
+]);
+
 export default function PlatformSettingsPage() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  const activeTab = useMemo(() => {
+    const tab = searchParams.get("tab") ?? "general";
+    return ALLOWED_TABS.has(tab) ? tab : "general";
+  }, [searchParams]);
+
+  const handleTabChange = (nextTab: string) => {
+    const nextSearchParams = new URLSearchParams(searchParams.toString());
+    nextSearchParams.set("tab", nextTab);
+    router.replace(`${pathname}?${nextSearchParams.toString()}`, { scroll: false });
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -20,7 +47,7 @@ export default function PlatformSettingsPage() {
         description="Configure global platform settings, branding, notifications, payments, API keys, and security."
       />
 
-      <Tabs defaultValue="general" className="space-y-6">
+      <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-6">
         <div className="border-b overflow-x-auto pb-px">
           <TabsList className="bg-transparent h-12 p-0 w-min min-w-max rounded-none border-0 flex flex-wrap gap-1">
             <TabsTrigger

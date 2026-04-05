@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { DealsFilterState } from "@/lib/types/deal";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -35,10 +35,11 @@ export function DealsMoreFiltersDrawer({ open, onOpenChange, currentFilters, onA
     const [draft, setDraft] = useState<DealsFilterState>(currentFilters);
     const [isApplying, setIsApplying] = useState(false);
 
-    // Sync draft when opened
-    // we use a simple effect-like approach by updating draft on open change if we want,
-    // but typically standard React keys or direct prop copies on open are enough.
-    // We'll trust the parent passes exact currentFilters on open.
+    useEffect(() => {
+        if (open) {
+            setDraft(currentFilters);
+        }
+    }, [currentFilters, open]);
 
     const handleApply = () => {
         setIsApplying(true);

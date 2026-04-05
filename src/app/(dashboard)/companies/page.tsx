@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PlusCircle, Building2, AlertTriangle, Download } from "lucide-react";
 
@@ -9,7 +9,6 @@ import { StatCard } from "@/components/shared/stat-card";
 import { DataTable } from "@/components/shared/data-table/data-table";
 import { Button } from "@/components/ui/button";
 
-import { mockCompanies } from "@/lib/mock/companies-data";
 import { Company, SubscriptionStatus } from "@/lib/types/company";
 
 import { getColumns } from "@/components/companies/table/columns";
@@ -18,14 +17,19 @@ import { CompanyTabs } from "@/components/companies/components/company-tabs";
 import { CompanyFilters, CompanyFiltersState } from "@/components/companies/components/company-filters";
 import { CreateCompanyModal } from "@/components/companies/modals/create-company-modal";
 import { SuspendCompanyModal } from "@/components/companies/modals/suspend-company-modal";
+import { EditCompanyModal } from "@/components/companies/modals/edit-company-modal";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { toast } from "sonner";
 import { Table } from "@tanstack/react-table";
 import { TableSection } from "@/components/shared/data-table/table-section";
+import { downloadCsvFile } from "@/lib/file-download";
+import { useControlRoomStore } from "@/lib/control-room-store";
 
 export default function CompaniesPage() {
     const router = useRouter();
-    const [companies, setCompanies] = useState<Company[]>(mockCompanies);
+    const { state, addCompany, deleteCompany: removeCompany, updateCompany } = useControlRoomStore();
     const [isCreateModalOpen, setCreateModalOpen] = useState(false);
+    const companies = state.companies;
     
     // Filter State
     const [activeTab, setActiveTab] = useState<SubscriptionStatus | "ALL">("ALL");
@@ -35,12 +39,14 @@ export default function CompaniesPage() {
 
     // Action State
     const [suspendCompany, setSuspendCompany] = useState<Company | null>(null);
+    const [editCompany, setEditCompany] = useState<Company | null>(null);
+    const [deleteCompany, setDeleteCompany] = useState<Company | null>(null);
 
     // Dynamic Options from Data
-    const industries = useMemo(() => Array.from(new Set(mockCompanies.map(c => c.industry))).sort(), []);
-    const countries = useMemo(() => Array.from(new Set(mockCompanies.map(c => c.country))).sort(), []);
-    const plans = useMemo(() => Array.from(new Set(mockCompanies.map(c => c.plan))).sort(), []);
-    const modules = useMemo(() => Array.from(new Set(mockCompanies.flatMap(c => c.activeModules))).sort(), []);
+    const industries = useMemo(() => Array.from(new Set(companies.map(c => c.industry))).sort(), [companies]);
+    const countries = useMemo(() => Array.from(new Set(companies.map(c => c.country))).sort(), [companies]);
+    const plans = useMemo(() => Array.from(new Set(companies.map(c => c.plan))).sort(), [companies]);
+    const modules = useMemo(() => Array.from(new Set(companies.flatMap(c => c.activeModules))).sort(), [companies]);
 
     const filteredCompanies = useMemo(() => {
         return companies.filter(c => {
@@ -88,24 +94,17 @@ export default function CompaniesPage() {
         };
     }, [companies, filters]);
 
-    const updateCompany = (id: string, updates: Partial<Company>) => {
-        setCompanies(prev => prev.map(c => c.id === id ? { ...c, ...updates } : c));
-    };
-
     const actions: CompanyTableActions = useMemo(() => ({
         onView: (c) => router.push(`/companies/${c.id}`),
-        onEdit: (c) => toast.info(`Editing ${c.companyName}...`),
-        onManageModules: (c) => toast.info(`Managing modules for ${c.companyName}...`),
-        onViewSubscription: (c) => toast.info(`Viewing subscription for ${c.companyName}...`),
+        onEdit: (c) => setEditCompany(c),
+        onManageModules: (c) => router.push(`/companies/${c.id}?tab=modules`),
+        onViewSubscription: (c) => router.push(`/companies/${c.id}?tab=subscription`),
         onSuspend: (c) => setSuspendCompany(c),
         onReactivate: (c) => {
             updateCompany(c.id, { subscriptionStatus: "ACTIVE" });
             toast.success("Company Reactivated", { description: `${c.companyName} has been restored to Active status.` });
         },
-        onDelete: (c) => {
-            setCompanies(prev => prev.filter(x => x.id !== c.id));
-            toast.success("Company Deleted");
-        }
+        onDelete: (c) => setDeleteCompany(c)
     }), [router]);
 
     const columns = useMemo(() => getColumns(actions), [actions]);
@@ -116,15 +115,45 @@ export default function CompaniesPage() {
 
         const handleBulkReactivate = () => {
             const ids = selectedRows.map(r => r.original.id);
-            setCompanies(prev => prev.map(c => ids.includes(c.id) ? { ...c, subscriptionStatus: "ACTIVE" } : c));
+            ids.forEach((id) => updateCompany(id, { subscriptionStatus: "ACTIVE" }));
             toast.success(`Reactivated ${ids.length} companies.`);
             table.toggleAllRowsSelected(false);
         };
 
         const handleBulkSuspend = () => {
             const ids = selectedRows.map(r => r.original.id);
-            setCompanies(prev => prev.map(c => ids.includes(c.id) ? { ...c, subscriptionStatus: "SUSPENDED" } : c));
+            ids.forEach((id) => updateCompany(id, { subscriptionStatus: "SUSPENDED" }));
             toast.success(`Suspended ${ids.length} companies.`);
+            table.toggleAllRowsSelected(false);
+        };
+
+        const handleBulkExport = () => {
+            downloadCsvFile(
+                `companies-export-${new Date().toISOString().slice(0, 10)}.csv`,
+                [
+                    "Company Name",
+                    "Workspace",
+                    "Industry",
+                    "Country",
+                    "Plan",
+                    "Status",
+                    "Users",
+                    "Renewal Date",
+                ],
+                selectedRows.map((row) => [
+                    row.original.companyName,
+                    `${row.original.workspace}.saasa.app`,
+                    row.original.industry,
+                    row.original.country,
+                    row.original.plan,
+                    row.original.subscriptionStatus,
+                    row.original.usersCount,
+                    row.original.renewalDate,
+                ])
+            );
+            toast.success("Company export downloaded", {
+                description: `${selectedRows.length} tenant records were exported to CSV.`,
+            });
             table.toggleAllRowsSelected(false);
         };
 
@@ -137,10 +166,7 @@ export default function CompaniesPage() {
                 <Button variant="outline" size="sm" className="h-8 border-destructive/30 text-destructive hover:bg-destructive/10" onClick={handleBulkSuspend}>
                     Suspend
                 </Button>
-                <Button variant="outline" size="sm" className="h-8" onClick={() => {
-                    toast.success("Export started", { description: `Exporting ${selectedRows.length} records.`});
-                    table.toggleAllRowsSelected(false);
-                }}>
+                <Button variant="outline" size="sm" className="h-8" onClick={handleBulkExport}>
                     <Download className="h-4 w-4 mr-2" />
                     Export
                 </Button>
@@ -193,13 +219,24 @@ export default function CompaniesPage() {
                     }
                     activeFilterCount={Object.entries(filters).filter(([k, v]) => v !== "" && v !== "all").length}
                     onResetFilters={() => setFilters({ industry: "all", country: "all", plan: "all", module: "all" })}
+                    emptyTitle="No tenant workspaces yet"
+                    emptyDescription="Create the first company workspace to start managing subscriptions and modules."
+                    noResultsTitle="No companies match these filters"
+                    noResultsDescription="Try clearing filters or searching for a different workspace, industry, or plan."
                 />
             </TableSection>
 
             <CreateCompanyModal 
                 isOpen={isCreateModalOpen} 
                 onClose={() => setCreateModalOpen(false)} 
-                onSuccess={(company) => setCompanies(prev => [company, ...prev])}
+                onSuccess={(company) =>
+                    addCompany(company, {
+                        createWorkspaceSeed: true,
+                        createCommercialState: true,
+                        planName: company.plan,
+                        subscriptionStatus: company.subscriptionStatus,
+                    })
+                }
             />
 
             <SuspendCompanyModal 
@@ -211,6 +248,48 @@ export default function CompaniesPage() {
                     toast.success("Tenant Suspended", { description: `Reason logged: ${reason}` });
                     setSuspendCompany(null);
                 }} 
+            />
+
+            <EditCompanyModal
+                open={editCompany !== null}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setEditCompany(null);
+                    }
+                }}
+                company={editCompany}
+                onSave={(company) => {
+                    updateCompany(company.id, company);
+                    toast.success("Company updated", {
+                        description: `${company.companyName} has been updated in the frontend workspace registry.`,
+                    });
+                    setEditCompany(null);
+                }}
+            />
+
+            <ConfirmDialog
+                open={deleteCompany !== null}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setDeleteCompany(null);
+                    }
+                }}
+                title="Delete company workspace?"
+                description={
+                    deleteCompany
+                        ? `This removes ${deleteCompany.companyName} from the frontend registry and clears it from the current tenant list.`
+                        : ""
+                }
+                confirmLabel="Delete Company"
+                confirmVariant="destructive"
+                onConfirm={() => {
+                    if (!deleteCompany) return;
+                    removeCompany(deleteCompany.id);
+                    toast.success("Company Deleted", {
+                        description: `${deleteCompany.companyName} has been removed from the current frontend dataset.`,
+                    });
+                    setDeleteCompany(null);
+                }}
             />
         </div>
     );

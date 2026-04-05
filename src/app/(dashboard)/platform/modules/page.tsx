@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PageHeader } from "@/components/layout/page-header";
 import { StatCard } from "@/components/shared/stat-card";
@@ -11,19 +11,20 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Package, PackageCheck, PackagePlus, Crown, PlusCircle, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 
-import { modulesData } from "@/lib/mock/modules-data";
 import { PlatformModule, ModuleStatus } from "@/lib/types/module";
 import { getModuleColumns } from "@/components/platform/modules/table/columns";
 import { CreateModuleModal } from "@/components/platform/modules/modals/create-module-modal";
 import { EditModuleModal } from "@/components/platform/modules/modals/edit-module-modal";
+import { useControlRoomStore } from "@/lib/control-room-store";
 
 export default function ModulesPage() {
     const router = useRouter();
-    const [modules, setModules] = useState<PlatformModule[]>(modulesData);
+    const { addModule, state, updateModule } = useControlRoomStore();
     
     // Modals
     const [isCreateOpen, setIsCreateOpen] = useState(false);
     const [editTarget, setEditTarget] = useState<PlatformModule | null>(null);
+    const modules = state.modules;
 
     // Filters
     const [pricingFilter, setPricingFilter] = useState("ALL");
@@ -66,7 +67,7 @@ export default function ModulesPage() {
     // Actions
     const handleToggleStatus = (m: PlatformModule) => {
         const newStatus: ModuleStatus = m.status === "ACTIVE" ? "INACTIVE" : "ACTIVE";
-        setModules(prev => prev.map(mod => mod.id === m.id ? { ...mod, status: newStatus } : mod));
+        updateModule(m.id, { ...m, status: newStatus });
         
         if (newStatus === "INACTIVE") {
             toast.warning(`Module ${m.code} disabled`, { description: "It can no longer be assigned to new companies." });
@@ -81,7 +82,7 @@ export default function ModulesPage() {
             return;
         }
         // Soft archive
-        setModules(prev => prev.map(mod => mod.id === m.id ? { ...mod, status: "DEPRECATED" } : mod));
+        updateModule(m.id, { ...m, status: "DEPRECATED" });
         toast.info(`Module ${m.code} archived.`, { description: "Marked as deprecated and removed from general lists." });
     };
 
@@ -118,6 +119,10 @@ export default function ModulesPage() {
                     columns={columns}
                     data={filteredModules}
                     searchPlaceholder="Search modules by name, code or category..."
+                    emptyTitle="No modules configured"
+                    emptyDescription="Platform modules, add-ons, and enterprise capabilities will appear here."
+                    noResultsTitle="No matching modules"
+                    noResultsDescription="Try clearing one of the filters to see more modules."
                     activeFilterCount={activeFilterCount}
                     onResetFilters={resetFilters}
                     advancedFilters={
@@ -175,7 +180,7 @@ export default function ModulesPage() {
             <CreateModuleModal
                 isOpen={isCreateOpen}
                 onClose={() => setIsCreateOpen(false)}
-                onSuccess={(m) => setModules([m, ...modules])}
+                onSuccess={(m) => addModule(m)}
             />
             
             <EditModuleModal
@@ -183,7 +188,7 @@ export default function ModulesPage() {
                 onClose={() => setEditTarget(null)}
                 module={editTarget}
                 onSuccess={(m) => {
-                    setModules(prev => prev.map(mod => mod.id === m.id ? m : mod));
+                    updateModule(m.id, m);
                     setEditTarget(null);
                 }}
             />

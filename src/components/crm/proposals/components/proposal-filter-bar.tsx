@@ -45,6 +45,7 @@ export function ProposalFilterBar({ filters, setFilters }: ProposalFilterBarProp
                     <SelectContent>
                         <SelectItem value="all">Any Plan</SelectItem>
                         <SelectItem value="Starter">Starter</SelectItem>
+                        <SelectItem value="Growth">Growth</SelectItem>
                         <SelectItem value="Pro">Pro</SelectItem>
                         <SelectItem value="Enterprise">Enterprise</SelectItem>
                     </SelectContent>

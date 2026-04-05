@@ -36,7 +36,7 @@ interface ConvertCustomerModalProps {
     trigger?: React.ReactNode;
     open?: boolean;
     onOpenChange?: (open: boolean) => void;
-    onSuccess?: (lead: Lead) => void;
+    onSuccess?: (input: ConvertFormValues) => void;
 }
 
 export function ConvertCustomerModal({ lead, trigger, open, onOpenChange, onSuccess }: ConvertCustomerModalProps) {
@@ -59,7 +59,7 @@ export function ConvertCustomerModal({ lead, trigger, open, onOpenChange, onSucc
             toast.success("Lead Converted Successfully!", {
                 description: `Created company workspace for ${lead.companyName} on ${data.plan} plan.`
             });
-            onSuccess?.(lead);
+            onSuccess?.(data);
             handleOpenChange(false);
         }, 1000);
     };

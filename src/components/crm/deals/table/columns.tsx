@@ -12,6 +12,7 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { ColumnDef } from "@tanstack/react-table"
+import { StatusBadge } from "@/components/shared/status-badge"
 
 interface DealActions {
     onViewDeal: (deal: Deal) => void;
@@ -44,7 +45,7 @@ export function getColumns(actions: DealActions): ColumnDef<Deal>[] {
         {
             accessorKey: "stage",
             header: "Stage",
-            cell: ({ row }) => <Badge variant="outline">{row.original.stage.replace("_", " ")}</Badge>
+            cell: ({ row }) => <StatusBadge status={row.original.stage} />
         },
         {
             accessorKey: "value",
@@ -82,7 +83,7 @@ export function getColumns(actions: DealActions): ColumnDef<Deal>[] {
                 const deal = row.original;
                 return (
                     <DropdownMenu>
-                        <DropdownMenuTrigger>
+                        <DropdownMenuTrigger asChild>
                             <Button variant="ghost" className="h-8 w-8 p-0">
                                 <span className="sr-only">Open menu</span>
                                 <MoreHorizontal className="h-4 w-4" />

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 import { toast } from "sonner";
@@ -12,15 +12,17 @@ import { DataTable } from "@/components/shared/data-table/data-table";
 import { TableSection } from "@/components/shared/data-table/table-section";
 import { RevenueChart } from "@/components/billing/revenue-chart";
 
-import { mockInvoices } from "@/lib/mock/invoices-data";
 import { Invoice, InvoiceStatus } from "@/lib/types/invoice";
 import { getInvoiceColumns } from "@/components/billing/invoices/table/columns";
 import { CreateInvoiceModal } from "@/components/billing/invoices/modals/create-invoice-modal";
 import { RecordPaymentModal } from "@/components/billing/invoices/modals/record-payment-modal";
+import { downloadCsvFile } from "@/lib/file-download";
+import { downloadInvoiceDocument } from "@/lib/billing-utils";
 
 import {
     FileText, Download, FileCheck, AlertCircle, Clock, DollarSign
 } from "lucide-react";
+import { useControlRoomStore } from "@/lib/control-room-store";
 
 // Auto-apply overdue to invoices past their due date that aren't paid/void
 function applyOverdueLogic(invoices: Invoice[]): Invoice[] {
@@ -38,9 +40,11 @@ function applyOverdueLogic(invoices: Invoice[]): Invoice[] {
 
 export default function InvoicesPage() {
     const router = useRouter();
-    const [invoices, setInvoices] = useState<Invoice[]>(() => applyOverdueLogic(mockInvoices));
+    const { addInvoice, deleteInvoice, state, updateInvoice } = useControlRoomStore();
     const [isCreateOpen, setIsCreateOpen] = useState(false);
+    const [editTarget, setEditTarget] = useState<Invoice | null>(null);
     const [paymentTarget, setPaymentTarget] = useState<Invoice | null>(null);
+    const invoices = useMemo(() => applyOverdueLogic(state.invoices), [state.invoices]);
 
     // KPI metrics
     const totalInvoices = invoices.length;
@@ -52,32 +56,24 @@ export default function InvoicesPage() {
         .reduce((sum, i) => sum + i.total, 0);
 
     const handleExport = () => {
-        const rows = [
+        downloadCsvFile(
+            "invoices.csv",
             ["Invoice No", "Company", "Plan", "Amount", "Tax", "Discount", "Total", "Status", "Issue Date", "Due Date"],
-            ...invoices.map(i => [
+            invoices.map(i => [
                 i.invoiceNumber, i.companyName, i.plan,
                 i.amount.toFixed(2), i.tax.toFixed(2), i.discount.toFixed(2), i.total.toFixed(2),
                 i.status, i.issueDate, i.dueDate
-            ]),
-        ];
-        const csv = rows.map(r => r.join(",")).join("\n");
-        const blob = new Blob([csv], { type: "text/csv" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a"); a.href = url; a.download = "invoices.csv"; a.click();
-        URL.revokeObjectURL(url);
+            ])
+        );
         toast.success("Invoices exported as CSV");
-    };
-
-    const updateInvoice = (updated: Invoice) => {
-        setInvoices(prev => prev.map(i => i.id === updated.id ? updated : i));
     };
 
     const columns = getInvoiceColumns({
         onView: (inv) => router.push(`/billing/invoices/${inv.id}`),
-        onEdit: (inv) => toast.info("Edit", { description: `Editing ${inv.invoiceNumber}` }),
+        onEdit: (inv) => setEditTarget(inv),
         onRecordPayment: (inv) => setPaymentTarget(inv),
         onMarkPaid: (inv) => {
-            updateInvoice({
+            updateInvoice(inv.id, {
                 ...inv,
                 status: InvoiceStatus.PAID,
                 paidAmount: inv.total,
@@ -87,27 +83,19 @@ export default function InvoicesPage() {
             toast.success("Invoice marked as paid.", { description: inv.invoiceNumber });
         },
         onSend: (inv) => {
-            updateInvoice({ ...inv, status: InvoiceStatus.SENT });
+            updateInvoice(inv.id, { ...inv, status: InvoiceStatus.SENT });
             toast.success("Invoice sent to client.", { description: inv.invoiceNumber });
         },
         onDownload: (inv) => {
-            const rows = [
-                ["Invoice No", "Company", "Amount", "Status", "Issue Date", "Due Date"],
-                [inv.invoiceNumber, inv.companyName, inv.total.toFixed(2), inv.status, inv.issueDate, inv.dueDate],
-            ];
-            const csv = rows.map(r => r.join(",")).join("\n");
-            const blob = new Blob([csv], { type: "text/csv" });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement("a"); a.href = url; a.download = `${inv.invoiceNumber}.csv`; a.click();
-            URL.revokeObjectURL(url);
-            toast.success(`Downloaded ${inv.invoiceNumber}`);
+            downloadInvoiceDocument(inv);
+            toast.success(`Invoice package downloaded for ${inv.invoiceNumber}`);
         },
         onVoid: (inv) => {
-            updateInvoice({ ...inv, status: InvoiceStatus.VOID });
+            updateInvoice(inv.id, { ...inv, status: InvoiceStatus.VOID });
             toast.info("Invoice voided.", { description: inv.invoiceNumber });
         },
         onDelete: (inv) => {
-            setInvoices(prev => prev.filter(i => i.id !== inv.id));
+            deleteInvoice(inv.id);
             toast.success("Draft deleted.", { description: inv.invoiceNumber });
         },
     });
@@ -177,8 +165,17 @@ export default function InvoicesPage() {
                 isOpen={isCreateOpen}
                 onClose={() => setIsCreateOpen(false)}
                 onSuccess={(inv) => {
-                    setInvoices(prev => [inv, ...prev]);
+                    addInvoice(inv);
                     setIsCreateOpen(false);
+                }}
+            />
+            <CreateInvoiceModal
+                isOpen={!!editTarget}
+                onClose={() => setEditTarget(null)}
+                initialInvoice={editTarget}
+                onSuccess={(updated) => {
+                    updateInvoice(updated.id, updated);
+                    setEditTarget(null);
                 }}
             />
             <RecordPaymentModal
@@ -186,7 +183,7 @@ export default function InvoicesPage() {
                 onClose={() => setPaymentTarget(null)}
                 invoice={paymentTarget}
                 onSuccess={(updated) => {
-                    updateInvoice(updated);
+                    updateInvoice(updated.id, updated);
                     setPaymentTarget(null);
                 }}
             />

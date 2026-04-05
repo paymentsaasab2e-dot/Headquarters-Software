@@ -9,23 +9,46 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Deal } from "@/lib/types/deal";
+import { DealActivityInput } from "@/lib/control-room-store";
 
 interface ActivityModalProps {
     deal: Deal | null;
     open: boolean;
     onOpenChange: (open: boolean) => void;
+    onSuccess?: (activity: DealActivityInput) => void;
 }
 
-export function ActivityModal({ deal, open, onOpenChange }: ActivityModalProps) {
+export function ActivityModal({ deal, open, onOpenChange, onSuccess }: ActivityModalProps) {
     const [isLoading, setIsLoading] = useState(false);
     const [type, setType] = useState("CALL");
+    const [date, setDate] = useState("");
+    const [time, setTime] = useState("");
+    const [owner, setOwner] = useState("");
+    const [notes, setNotes] = useState("");
+
+    const resetForm = () => {
+        setType("CALL");
+        setDate("");
+        setTime("");
+        setOwner(deal?.owner ?? "");
+        setNotes("");
+    };
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
         setIsLoading(true);
         setTimeout(() => {
+            onSuccess?.({
+                type: type as DealActivityInput["type"],
+                title: `${type.toLowerCase()} scheduled`,
+                description: notes || `${type} scheduled for ${deal?.companyName ?? "the account"}.`,
+                dueDate: date && time ? `${date}T${time}:00` : date || undefined,
+                owner: owner || deal?.owner,
+                status: "scheduled",
+            });
             toast.success("Activity scheduled!");
             setIsLoading(false);
+            resetForm();
             onOpenChange(false);
         }, 500);
     };
@@ -57,20 +80,20 @@ export function ActivityModal({ deal, open, onOpenChange }: ActivityModalProps) 
                     <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-2">
                             <Label>Date</Label>
-                            <Input type="date" required />
+                            <Input type="date" required value={date} onChange={(event) => setDate(event.target.value)} />
                         </div>
                         <div className="space-y-2">
                             <Label>Time</Label>
-                            <Input type="time" required />
+                            <Input type="time" required value={time} onChange={(event) => setTime(event.target.value)} />
                         </div>
                     </div>
                     <div className="space-y-2">
                         <Label>Assigned User</Label>
-                        <Input defaultValue={deal.owner} required />
+                        <Input value={owner || deal.owner} onChange={(event) => setOwner(event.target.value)} required />
                     </div>
                     <div className="space-y-2">
                         <Label>Notes</Label>
-                        <Textarea placeholder="Agenda or details..." className="h-20 resize-none" />
+                        <Textarea placeholder="Agenda or details..." className="h-20 resize-none" value={notes} onChange={(event) => setNotes(event.target.value)} />
                     </div>
                 </form>
                 <DialogFooter>

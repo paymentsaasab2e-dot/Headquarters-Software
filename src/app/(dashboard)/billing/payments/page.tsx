@@ -1,8 +1,7 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { format } from "date-fns";
 import { toast } from "sonner";
 
 import { PageHeader } from "@/components/layout/page-header";
@@ -13,25 +12,29 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RefundPaymentModal } from "@/components/billing/payments/modals/refund-payment-modal";
 import { getPaymentColumns } from "@/components/billing/payments/table/columns";
+import { PaymentFailureDialog } from "@/components/billing/payments/payment-failure-dialog";
 
-import { mockPayments } from "@/lib/mock/payments-data";
 import { Payment } from "@/lib/types/payment";
-import { mockInvoices } from "@/lib/mock/invoices-data";
+import { downloadCsvFile } from "@/lib/file-download";
+import { downloadPaymentReceipt } from "@/lib/billing-utils";
 
 import {
     DollarSign, CheckCircle, XCircle, RefreshCw,
     Download, CreditCard
 } from "lucide-react";
+import { useControlRoomStore } from "@/lib/control-room-store";
 
 export default function PaymentsPage() {
     const router = useRouter();
-    const [payments, setPayments] = useState<Payment[]>(mockPayments);
+    const { state, updatePayment } = useControlRoomStore();
     
     // Filters
     const [statusFilter, setStatusFilter] = useState("ALL");
     const [methodFilter, setMethodFilter] = useState("ALL");
     
     const [refundTarget, setRefundTarget] = useState<Payment | null>(null);
+    const [failureTarget, setFailureTarget] = useState<Payment | null>(null);
+    const payments = state.payments;
 
     // Filter Logic (only non-search filters; DataTable handles global search)
     const filteredPayments = useMemo(() => {
@@ -52,29 +55,48 @@ export default function PaymentsPage() {
     const resetFilters = () => { setStatusFilter("ALL"); setMethodFilter("ALL"); };
 
     const handleExport = () => {
-        const rows = [
+        downloadCsvFile(
+            "payments_export.csv",
             ["Payment ID", "Invoice", "Company", "Amount", "Method", "Date", "Status", "Transaction ID"],
-            ...filteredPayments.map(p => [
+            filteredPayments.map(p => [
                 p.paymentId, p.invoiceNumber, p.companyName,
                 p.amount.toFixed(2), p.method, p.date, p.status, p.transactionId || ""
-            ]),
-        ];
-        const csv = rows.map(r => r.join(",")).join("\n");
-        const blob = new Blob([csv], { type: "text/csv" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a"); a.href = url; a.download = "payments_export.csv"; a.click();
-        URL.revokeObjectURL(url);
+            ])
+        );
         toast.success("Payments exported as CSV", { description: `${filteredPayments.length} records exported.` });
     };
 
+    const handleRetryPayment = (payment: Payment) => {
+        const retriedPayment: Payment = {
+            ...payment,
+            status: "SUCCESS",
+            transactionId: payment.transactionId || `retry_${Date.now()}`,
+            notes: "Payment retry succeeded after control room intervention.",
+            date: new Date().toISOString(),
+        };
+
+        updatePayment(payment.id, retriedPayment);
+        setFailureTarget(null);
+        toast.success("Payment retried successfully", {
+            description: `${payment.paymentId} is now marked as SUCCESS.`,
+        });
+    };
+
     const columns = getPaymentColumns({
-        onView: (p) => router.push(`/billing/payments/${p.paymentId}`),
+        onView: (p) => router.push(`/billing/payments/${p.id}`),
         onViewInvoice: (p) => {
-            const inv = mockInvoices.find(i => i.invoiceNumber === p.invoiceNumber);
+            const inv = state.invoices.find(i => i.invoiceNumber === p.invoiceNumber);
             if (inv) router.push(`/billing/invoices/${inv.id}`);
             else toast.error("Invoice not found.");
         },
         onRefund: (p) => setRefundTarget(p),
+        onDownloadReceipt: (p) => {
+            const linkedInvoice = state.invoices.find((invoice) => invoice.invoiceNumber === p.invoiceNumber);
+            downloadPaymentReceipt(p, linkedInvoice);
+            toast.success("Receipt package downloaded");
+        },
+        onRetryPayment: handleRetryPayment,
+        onViewError: (p) => setFailureTarget(p),
     });
 
     return (
@@ -117,6 +139,10 @@ export default function PaymentsPage() {
                     columns={columns}
                     data={filteredPayments}
                     searchPlaceholder="Search payment ID, company, txn ID..."
+                    emptyTitle="No payments found"
+                    emptyDescription="Payments, retries, refunds, and gateway activity will appear here."
+                    noResultsTitle="No matching transactions"
+                    noResultsDescription="Try removing one or more filters to broaden the payment activity view."
                     activeFilterCount={activeFilterCount}
                     onResetFilters={resetFilters}
                     advancedFilters={
@@ -157,9 +183,15 @@ export default function PaymentsPage() {
                 onClose={() => setRefundTarget(null)}
                 payment={refundTarget}
                 onSuccess={(updated) => {
-                    setPayments(prev => prev.map(p => p.paymentId === updated.paymentId ? updated : p));
+                    updatePayment(updated.id, updated);
                     setRefundTarget(null);
                 }}
+            />
+            <PaymentFailureDialog
+                open={!!failureTarget}
+                payment={failureTarget}
+                onClose={() => setFailureTarget(null)}
+                onRetry={handleRetryPayment}
             />
         </div>
     );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, GitCompare } from "lucide-react";
 import { toast } from "sonner";
@@ -11,20 +11,23 @@ import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/shared/data-table/data-table";
 import { TableSection } from "@/components/shared/data-table/table-section";
 
-import { mockPlans } from "@/lib/mock/plans-data";
 import { Plan, PlanStatus } from "@/lib/types/plan";
 
 import { PlanTabs } from "@/components/billing/plans/components/plan-tabs";
 import { PlanComparison } from "@/components/billing/plans/components/plan-comparison";
 import { getPlanColumns } from "@/components/billing/plans/table/columns";
 import { CreatePlanModal } from "@/components/billing/plans/modals/create-plan-modal";
+import { EditPlanModal } from "@/components/billing/plans/modals/edit-plan-modal";
+import { useControlRoomStore } from "@/lib/control-room-store";
 
 export default function PlansPage() {
     const router = useRouter();
-    const [plans, setPlans] = useState<Plan[]>(mockPlans);
+    const { addPlan, deletePlan, state, updatePlan } = useControlRoomStore();
     const [activeTab, setActiveTab] = useState<PlanStatus | "ALL">("ALL");
     const [isCreateOpen, setIsCreateOpen] = useState(false);
     const [isCompareOpen, setIsCompareOpen] = useState(false);
+    const [editTarget, setEditTarget] = useState<Plan | null>(null);
+    const plans = state.plans;
 
     const tabCounts = useMemo(() => ({
         ALL: plans.length,
@@ -39,7 +42,7 @@ export default function PlansPage() {
     );
 
     const handleCreatePlan = (newPlan: Plan) => {
-        setPlans(prev => [newPlan, ...prev]);
+        addPlan(newPlan);
         setIsCreateOpen(false);
     };
 
@@ -48,7 +51,7 @@ export default function PlansPage() {
     };
 
     const handleEdit = (plan: Plan) => {
-        toast.info("Edit modal", { description: `Editing ${plan.name}` });
+        setEditTarget(plan);
     };
 
     const handleDuplicate = (plan: Plan) => {
@@ -64,7 +67,7 @@ export default function PlansPage() {
             createdAt: new Date().toISOString(),
             updatedAt: new Date().toISOString(),
         };
-        setPlans(prev => [copy, ...prev]);
+        addPlan(copy);
         toast.success("Plan Duplicated", { description: `${copy.name} created as DRAFT.` });
     };
 
@@ -75,7 +78,7 @@ export default function PlansPage() {
             });
             return;
         }
-        setPlans(prev => prev.map(p => p.id === plan.id ? { ...p, status: "ARCHIVED" as PlanStatus } : p));
+        updatePlan(plan.id, { ...plan, status: "ARCHIVED" as PlanStatus });
         toast.success("Plan Archived", { description: `${plan.name} has been archived.` });
     };
 
@@ -84,7 +87,7 @@ export default function PlansPage() {
             toast.error("Cannot Delete", { description: `${plan.activeSubscriptions} active subscription(s) exist.` });
             return;
         }
-        setPlans(prev => prev.filter(p => p.id !== plan.id));
+        deletePlan(plan.id);
         toast.success("Plan Deleted");
     };
 
@@ -120,6 +123,10 @@ export default function PlansPage() {
                     columns={columns}
                     data={filteredPlans}
                     searchPlaceholder="Search plans by name or code..."
+                    emptyTitle="No plans yet"
+                    emptyDescription="Platform plans and pricing tiers will appear here once they are configured."
+                    noResultsTitle="No matching plans"
+                    noResultsDescription="Try a different search or switch back to another plan status tab."
                 />
             </TableSection>
 
@@ -133,6 +140,15 @@ export default function PlansPage() {
                 isOpen={isCompareOpen}
                 onClose={() => setIsCompareOpen(false)}
                 plans={plans}
+            />
+            <EditPlanModal
+                isOpen={!!editTarget}
+                onClose={() => setEditTarget(null)}
+                plan={editTarget}
+                onSuccess={(updated) => {
+                    updatePlan(updated.id, updated);
+                    setEditTarget(null);
+                }}
             />
         </div>
     );

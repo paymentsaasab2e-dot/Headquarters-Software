@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { PageHeader } from "@/components/layout/page-header";
 import { StatCard } from "@/components/shared/stat-card";
-import { ticketsData } from "@/lib/mock/tickets-data";
 import { Ticket } from "@/lib/types/ticket";
 import { AlertTriangle, CheckCircle, Clock, Hourglass, Inbox, Plus } from "lucide-react";
 import { DataTable } from "@/components/shared/data-table/data-table";
@@ -12,12 +12,15 @@ import { getTicketColumns } from "@/components/support/tickets/_components/colum
 import { CreateTicketModal } from "@/components/support/tickets/modals/create-ticket-modal";
 import { AssignAgentModal } from "@/components/support/tickets/modals/assign-agent-modal";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
+import { useControlRoomStore } from "@/lib/control-room-store";
 
 export default function SupportTicketsPage() {
-    const [tickets, setTickets] = useState<Ticket[]>(ticketsData);
+    const pathname = usePathname();
+    const router = useRouter();
+    const searchParams = useSearchParams();
+    const { addTicket, deleteTicket, state, updateTicket } = useControlRoomStore();
     
     // Modal States
     const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -27,6 +30,65 @@ export default function SupportTicketsPage() {
     const [fStatus, setFStatus] = useState("ALL");
     const [fPriority, setFPriority] = useState("ALL");
     const [fModule, setFModule] = useState("ALL");
+    const [filtersReady, setFiltersReady] = useState(false);
+    const tickets = state.tickets;
+
+    useEffect(() => {
+        const status = (searchParams.get("status") ?? "").toUpperCase();
+        const module = searchParams.get("module");
+        const priority = (searchParams.get("priority") ?? "").toUpperCase();
+
+        setFStatus(
+            status === "OPEN" ||
+                status === "IN_PROGRESS" ||
+                status === "WAITING_CUSTOMER" ||
+                status === "RESOLVED"
+                ? status
+                : status === "WAITING"
+                ? "WAITING_CUSTOMER"
+                : "ALL"
+        );
+        setFModule(module ?? "ALL");
+        setFPriority(
+            priority === "CRITICAL" || priority === "HIGH" || priority === "MEDIUM"
+                ? priority
+                : "ALL"
+        );
+        setFiltersReady(true);
+    }, [searchParams]);
+
+    useEffect(() => {
+        if (!filtersReady) {
+            return;
+        }
+
+        const nextParams = new URLSearchParams(searchParams.toString());
+
+        if (fStatus === "ALL") {
+            nextParams.delete("status");
+        } else {
+            nextParams.set("status", fStatus);
+        }
+
+        if (fPriority === "ALL") {
+            nextParams.delete("priority");
+        } else {
+            nextParams.set("priority", fPriority);
+        }
+
+        if (fModule === "ALL") {
+            nextParams.delete("module");
+        } else {
+            nextParams.set("module", fModule);
+        }
+
+        const nextQuery = nextParams.toString();
+        const currentQuery = searchParams.toString();
+
+        if (nextQuery !== currentQuery) {
+            router.replace(nextQuery ? `${pathname}?${nextQuery}` : pathname, { scroll: false });
+        }
+    }, [fModule, fPriority, fStatus, filtersReady, pathname, router, searchParams]);
     
     const activeFiltersCount = (fStatus !== "ALL" ? 1 : 0) + (fPriority !== "ALL" ? 1 : 0) + (fModule !== "ALL" ? 1 : 0);
 
@@ -57,29 +119,37 @@ export default function SupportTicketsPage() {
 
     // Handlers
     const handleCreateTicket = (newTicketPart: Partial<Ticket>) => {
-        const fullTicket: Ticket = newTicketPart as Ticket;
-        setTickets([fullTicket, ...tickets]);
+        const company = state.companies.find((item) => item.companyName === newTicketPart.companyName);
+        const fullTicket: Ticket = {
+            ...(newTicketPart as Ticket),
+            id: `tkt-${Math.random().toString(36).slice(2, 10)}`,
+            companyId: company?.id ?? "external-company",
+        };
+
+        addTicket(fullTicket);
     };
 
     const handleAssignAgent = (id: string, agentName: string, note?: string) => {
-        setTickets(tickets.map(t => {
-            if (t.id === id) {
-                const sysMsg = {
-                     id: `sys-${Date.now()}`,
-                     sender: "System",
-                     senderRole: "SYSTEM" as const,
-                     message: `Ticket assigned to ${agentName}. ${note ? `Note: ${note}`:''}`,
-                     timestamp: new Date().toISOString(),
-                     isInternal: true
-                };
-                return { ...t, assignedTo: agentName, messages: [...t.messages, sysMsg], updatedAt: new Date().toISOString() };
-            }
-            return t;
+        updateTicket(id, (ticket) => ({
+            ...ticket,
+            assignedTo: agentName,
+            messages: [
+                ...ticket.messages,
+                {
+                    id: `sys-${Date.now()}`,
+                    sender: "System",
+                    senderRole: "SYSTEM",
+                    message: `Ticket assigned to ${agentName}.${note ? ` Note: ${note}` : ""}`,
+                    timestamp: new Date().toISOString(),
+                    isInternal: true,
+                },
+            ],
+            updatedAt: new Date().toISOString(),
         }));
     };
 
     const handleDeleteTicket = (ticket: Ticket) => {
-        setTickets(tickets.filter(t => t.id !== ticket.id));
+        deleteTicket(ticket.id);
         toast.info(`Ticket ${ticket.ticketNumber} permanently removed.`);
     };
 

@@ -13,7 +13,6 @@ interface Action {
 export function ActionMenu({ actions }: { actions: Action[] }) {
     return (
         <DropdownMenu>
-            {/* @ts-expect-error - Expected asChild type mismatch with Radix UI in current Next version */}
             <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="icon" className="h-8 w-8 p-0">
                     <span className="sr-only">Open menu</span>

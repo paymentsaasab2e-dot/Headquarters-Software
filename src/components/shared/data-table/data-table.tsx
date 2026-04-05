@@ -28,29 +28,40 @@ import {
 import { DataTablePagination } from "./data-table-pagination"
 import { FilterBar } from "@/components/shared/filter-bar"
 import { Skeleton } from "@/components/ui/skeleton"
+import { EmptyState } from "@/components/shared/empty-state"
 
 interface DataTableProps<TData, TValue> {
     columns: ColumnDef<TData, TValue>[]
     data: TData[]
     searchPlaceholder?: string
+    enableSearch?: boolean
     loading?: boolean
     toolbarActions?: (table: import("@tanstack/react-table").Table<TData>) => React.ReactNode
     advancedFilters?: React.ReactNode
     quickFilters?: React.ReactNode
     activeFilterCount?: number
     onResetFilters?: () => void
+    emptyTitle?: string
+    emptyDescription?: string
+    noResultsTitle?: string
+    noResultsDescription?: string
 }
 
 export function DataTable<TData, TValue>({
     columns,
     data,
     searchPlaceholder,
+    enableSearch = true,
     loading = false,
     toolbarActions,
     advancedFilters,
     quickFilters,
     activeFilterCount = 0,
-    onResetFilters
+    onResetFilters,
+    emptyTitle = "No records yet",
+    emptyDescription = "This list is empty right now. Once records exist, they will appear here.",
+    noResultsTitle = "No matching results",
+    noResultsDescription = "Adjust your search or filters to find what you need."
 }: DataTableProps<TData, TValue>) {
     const [rowSelection, setRowSelection] = React.useState({})
     const [columnVisibility, setColumnVisibility] =
@@ -85,12 +96,15 @@ export function DataTable<TData, TValue>({
         getFacetedUniqueValues: getFacetedUniqueValues(),
     })
 
+    const hasActiveFilters = globalFilter.length > 0 || columnFilters.length > 0 || activeFilterCount > 0
+    const isNoResults = hasActiveFilters && data.length > 0 && table.getFilteredRowModel().rows.length === 0
+
     return (
         <div className="space-y-4">
             <FilterBar 
                 searchPlaceholder={searchPlaceholder} 
-                searchValue={globalFilter} 
-                onSearchChange={setGlobalFilter}
+                searchValue={enableSearch ? globalFilter : ""}
+                onSearchChange={enableSearch ? setGlobalFilter : undefined}
                 actions={toolbarActions ? toolbarActions(table) : null}
                 advancedFilters={advancedFilters}
                 activeFilterCount={activeFilterCount}
@@ -152,12 +166,11 @@ export function DataTable<TData, TValue>({
                                     colSpan={columns.length}
                                     className="h-32 text-center"
                                 >
-                                    <div className="flex flex-col items-center justify-center text-muted-foreground p-8 space-y-2">
-                                        <div className="h-10 w-10 rounded-full bg-muted/50 flex items-center justify-center mb-2">
-                                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-inbox opacity-50"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12" /><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" /></svg>
-                                        </div>
-                                        <p className="text-sm font-medium">No data available.</p>
-                                        <p className="text-xs text-muted-foreground">Adjust filters or search to find what you need.</p>
+                                    <div className="p-6">
+                                        <EmptyState
+                                            title={isNoResults ? noResultsTitle : emptyTitle}
+                                            description={isNoResults ? noResultsDescription : emptyDescription}
+                                        />
                                     </div>
                                 </TableCell>
                             </TableRow>

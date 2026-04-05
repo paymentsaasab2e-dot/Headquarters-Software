@@ -24,9 +24,10 @@ export type QuickCreateCompanyValues = z.infer<typeof quickCreateCompanySchema>;
 interface QuickCreateCompanyModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onSuccess?: (values: QuickCreateCompanyValues) => void;
 }
 
-export function QuickCreateCompanyModal({ open, onOpenChange }: QuickCreateCompanyModalProps) {
+export function QuickCreateCompanyModal({ open, onOpenChange, onSuccess }: QuickCreateCompanyModalProps) {
   const form = useForm<QuickCreateCompanyValues>({
     resolver: zodResolver(quickCreateCompanySchema),
     defaultValues: {
@@ -38,7 +39,7 @@ export function QuickCreateCompanyModal({ open, onOpenChange }: QuickCreateCompa
   });
 
   const handleSubmit = (values: QuickCreateCompanyValues) => {
-    toast.success(`Company "${values.companyName}" created`);
+    onSuccess?.(values);
     onOpenChange(false);
     form.reset();
   };
@@ -137,4 +138,3 @@ export function QuickCreateCompanyModal({ open, onOpenChange }: QuickCreateCompa
     </Dialog>
   );
 }
-

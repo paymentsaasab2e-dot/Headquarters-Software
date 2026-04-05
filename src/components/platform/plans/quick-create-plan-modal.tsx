@@ -25,9 +25,10 @@ export type QuickCreatePlanValues = z.infer<typeof quickCreatePlanSchema>;
 interface QuickCreatePlanModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onSuccess?: (values: QuickCreatePlanValues) => void;
 }
 
-export function QuickCreatePlanModal({ open, onOpenChange }: QuickCreatePlanModalProps) {
+export function QuickCreatePlanModal({ open, onOpenChange, onSuccess }: QuickCreatePlanModalProps) {
   const form = useForm<QuickCreatePlanValues>({
     resolver: zodResolver(quickCreatePlanSchema),
     defaultValues: {
@@ -39,7 +40,7 @@ export function QuickCreatePlanModal({ open, onOpenChange }: QuickCreatePlanModa
   });
 
   const handleSubmit = (values: QuickCreatePlanValues) => {
-    toast.success(`Plan "${values.name}" created`);
+    onSuccess?.(values);
     onOpenChange(false);
     form.reset();
   };
@@ -140,4 +141,3 @@ export function QuickCreatePlanModal({ open, onOpenChange }: QuickCreatePlanModa
     </Dialog>
   );
 }
-

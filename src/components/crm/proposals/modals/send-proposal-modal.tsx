@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Proposal } from "@/lib/types/proposal";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -23,14 +23,15 @@ export function SendProposalModal({ proposal, isOpen, onClose, onSuccess }: Send
     const [subject, setSubject] = useState("");
     const [message, setMessage] = useState("");
 
-    // Initialize mock values when opened
-    useState(() => {
-        if (proposal) {
-            setEmail(`billing@${proposal.companyName.toLowerCase().replace(/\s+/g, '')}.com`);
-            setSubject(`Proposal ${proposal.proposalNumber} from SAASA B2E`);
-            setMessage(`Hi Team,\n\nPlease find attached the subscription proposal for the ${proposal.plan} plan including ${proposal.usersCount} users.\n\nThe investment total is $${proposal.total.toLocaleString()}.\n\nLooking forward to working together!\n\nBest,\nYour Sales Team`);
+    useEffect(() => {
+        if (!proposal || !isOpen) {
+            return;
         }
-    });
+
+        setEmail(`billing@${proposal.companyName.toLowerCase().replace(/\s+/g, '')}.com`);
+        setSubject(`Proposal ${proposal.proposalNumber} from SAASA B2E`);
+        setMessage(`Hi Team,\n\nPlease find attached the subscription proposal for the ${proposal.plan} plan including ${proposal.usersCount} users.\n\nThe investment total is $${proposal.total.toLocaleString()}.\n\nLooking forward to working together!\n\nBest,\nYour Sales Team`);
+    }, [proposal, isOpen]);
 
     const handleSubmit = async () => {
         if (!email || !subject) {

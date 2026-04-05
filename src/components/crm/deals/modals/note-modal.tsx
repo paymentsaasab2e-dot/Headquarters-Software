@@ -14,17 +14,21 @@ interface NoteModalProps {
     deal: Deal | null;
     open: boolean;
     onOpenChange: (open: boolean) => void;
+    onSuccess?: (note: string) => void;
 }
 
-export function NoteModal({ deal, open, onOpenChange }: NoteModalProps) {
+export function NoteModal({ deal, open, onOpenChange, onSuccess }: NoteModalProps) {
     const [isLoading, setIsLoading] = useState(false);
+    const [note, setNote] = useState("");
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
         setIsLoading(true);
         setTimeout(() => {
+            onSuccess?.(note);
             toast.success("Note saved securely.");
             setIsLoading(false);
+            setNote("");
             onOpenChange(false);
         }, 500);
     };
@@ -43,7 +47,7 @@ export function NoteModal({ deal, open, onOpenChange }: NoteModalProps) {
                 <form id="note-form" onSubmit={handleSubmit} className="space-y-4 pt-4">
                     <div className="space-y-2">
                         <Label>Note Content *</Label>
-                        <Textarea placeholder="Type your note here..." className="h-24 resize-none" required />
+                        <Textarea placeholder="Type your note here..." className="h-24 resize-none" value={note} onChange={(event) => setNote(event.target.value)} required />
                     </div>
                     <div className="space-y-2">
                         <Label>Attach File (Optional)</Label>

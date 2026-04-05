@@ -4,7 +4,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { toast } from "sonner";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -29,6 +29,7 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { Deal } from "@/lib/types/deal";
 import { Plus } from "lucide-react";
+import { Lead } from "@/lib/types/lead";
 
 // Simplified Zod schema for Deal Creation
 const dealSchema = z.object({
@@ -55,21 +56,59 @@ const AVAILABLE_MODULES = [
 
 interface CreateDealModalProps {
     onSuccess?: (deal: Deal) => void;
+    open?: boolean;
+    onOpenChange?: (open: boolean) => void;
+    initialLead?: Lead | null;
 }
 
-export function CreateDealModal({ onSuccess }: CreateDealModalProps) {
-    const [open, setOpen] = useState(false);
+function getDefaultValues(initialLead?: Lead | null): DealFormValues {
+    if (!initialLead) {
+        return {
+            companyName: "",
+            dealName: "",
+            value: "",
+            stage: "NEW",
+            owner: "",
+            expectedCloseDate: "",
+            priority: "Medium",
+            modulesInterested: [],
+            notes: "",
+        };
+    }
+
+    return {
+        companyName: initialLead.companyName,
+        dealName: `${initialLead.companyName} - ${initialLead.interestedModules[0] ?? "Platform"} rollout`,
+        value: String(initialLead.dealValue),
+        stage: initialLead.stage === "CLOSED_WON" || initialLead.stage === "CLOSED_LOST" ? "NEW" : initialLead.stage,
+        owner: initialLead.owner,
+        expectedCloseDate: initialLead.nextFollowUp.slice(0, 10),
+        priority: initialLead.dealValue >= 50000 ? "High" : initialLead.dealValue >= 12000 ? "Medium" : "Low",
+        modulesInterested: initialLead.interestedModules,
+        notes: `Converted from CRM lead ${initialLead.leadName}.`,
+    };
+}
+
+export function CreateDealModal({ onSuccess, open, onOpenChange, initialLead }: CreateDealModalProps) {
+    const [internalOpen, setInternalOpen] = useState(false);
+    const isControlled = open !== undefined && onOpenChange !== undefined;
+    const isOpen = isControlled ? open : internalOpen;
+    const setIsOpen = isControlled ? onOpenChange : setInternalOpen;
     
     const { register, handleSubmit, setValue, watch, reset, formState: { errors, isSubmitting } } = useForm<DealFormValues>({
         resolver: zodResolver(dealSchema),
-        defaultValues: {
-            stage: "NEW",
-            priority: "Medium",
-            modulesInterested: [],
-        }
+        defaultValues: getDefaultValues(initialLead),
     });
 
     const interestedModules = watch("modulesInterested") || [];
+
+    useEffect(() => {
+        if (isOpen) {
+            reset(getDefaultValues(initialLead));
+        } else {
+            reset(getDefaultValues(null));
+        }
+    }, [initialLead, isOpen, reset]);
 
     const toggleModule = (module: string) => {
         if (interestedModules.includes(module)) {
@@ -84,8 +123,8 @@ export function CreateDealModal({ onSuccess }: CreateDealModalProps) {
             id: `deal-${Date.now()}`,
             dealName: data.dealName,
             companyName: data.companyName,
-            contactPerson: "New Contact", // Default mock
-            leadId: `lead-${Date.now()}`,
+            contactPerson: initialLead?.leadName || "New Contact",
+            leadId: initialLead?.id || `lead-${Date.now()}`,
             owner: data.owner,
             value: parseInt(data.value, 10) || 0,
             stage: data.stage,
@@ -101,23 +140,27 @@ export function CreateDealModal({ onSuccess }: CreateDealModalProps) {
         setTimeout(() => {
             toast.success("Deal Created Successfully!");
             onSuccess?.(newDeal);
-            reset();
-            setOpen(false);
+            reset(getDefaultValues(initialLead));
+            setIsOpen(false);
         }, 500);
     };
 
     return (
-        <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger>
-                <Button>
-                    <Plus className="h-4 w-4 mr-2" /> Create Deal
-                </Button>
-            </DialogTrigger>
+        <Dialog open={isOpen} onOpenChange={setIsOpen}>
+            {!isControlled ? (
+                <DialogTrigger>
+                    <Button>
+                        <Plus className="h-4 w-4 mr-2" /> Create Deal
+                    </Button>
+                </DialogTrigger>
+            ) : null}
             <DialogContent className="sm:max-w-[700px] max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                     <DialogTitle>Create New Deal</DialogTitle>
                     <DialogDescription>
-                        Enter the details to add a new deal to the pipeline.
+                        {initialLead
+                            ? `Convert ${initialLead.companyName} into a tracked sales deal.`
+                            : "Enter the details to add a new deal to the pipeline."}
                     </DialogDescription>
                 </DialogHeader>
 
@@ -200,7 +243,7 @@ export function CreateDealModal({ onSuccess }: CreateDealModalProps) {
                     </div>
 
                     <DialogFooter className="pt-4">
-                        <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+                        <Button type="button" variant="outline" onClick={() => setIsOpen(false)}>Cancel</Button>
                         <Button type="submit" disabled={isSubmitting}>
                             {isSubmitting ? "Creating..." : "Create Deal"}
                         </Button>

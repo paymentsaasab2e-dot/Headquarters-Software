@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { PageHeader } from "@/components/layout/page-header";
 import { StatCard } from "@/components/shared/stat-card";
-import { proposalsData } from "@/lib/mock/proposals-data";
 import { Proposal, ProposalStatus } from "@/lib/types/proposal";
 import { FileText, Send, CheckCircle, XCircle, Archive, DollarSign, PlusCircle } from "lucide-react";
 import { DataTable } from "@/components/shared/data-table/data-table";
@@ -18,15 +18,23 @@ import { RejectProposalModal } from "@/components/crm/proposals/modals/reject-pr
 import { ProposalTableActions } from "@/components/crm/proposals/table/proposal-row-actions";
 import { ProposalFilterBar, ProposalFilters } from "@/components/crm/proposals/components/proposal-filter-bar";
 import { toast } from "sonner";
+import { downloadProposalDocument } from "@/lib/crm-utils";
+import { ConvertToSubscriptionModal } from "@/components/crm/proposals/convert-to-subscription-modal";
+import { useControlRoomStore } from "@/lib/control-room-store";
 
 export default function ProposalsPage() {
+    const router = useRouter();
+    const { addProposal, addProposalNote, convertProposalToSubscription, deleteProposal, state, updateProposal } = useControlRoomStore();
     const [isCreateModalOpen, setCreateModalOpen] = useState(false);
     const [activeTab, setActiveTab] = useState<ProposalStatus | "ALL">("ALL");
     const [filters, setFilters] = useState<ProposalFilters>({ search: "", plan: "all", billingCycle: "all" });
-    const [proposals, setProposals] = useState<Proposal[]>(proposalsData);
 
     const [selectedProposal, setSelectedProposal] = useState<Proposal | null>(null);
+    const [editProposal, setEditProposal] = useState<Proposal | null>(null);
     const [actionProposal, setActionProposal] = useState<{ type: 'send' | 'reject', proposal: Proposal } | null>(null);
+    const [convertProposal, setConvertProposal] = useState<Proposal | null>(null);
+    const proposals = state.proposals;
+    const proposalNotes = state.proposalNotes;
 
     const filteredProposals = useMemo(() => {
         return proposals.filter(p => {
@@ -66,8 +74,8 @@ export default function ProposalsPage() {
         };
     }, [proposals, filters]);
 
-    const updateProposal = (updated: Proposal) => {
-        setProposals(prev => prev.map(p => p.id === updated.id ? updated : p));
+    const syncProposal = (updated: Proposal) => {
+        updateProposal(updated.id, updated);
         if (selectedProposal?.id === updated.id) {
             setSelectedProposal(updated);
         }
@@ -75,9 +83,7 @@ export default function ProposalsPage() {
 
     const actions: ProposalTableActions = useMemo(() => ({
         onView: (p) => setSelectedProposal(p),
-        onEdit: (p) => {
-            toast.info("Edit Proposal interface would open here.");
-        },
+        onEdit: (p) => setEditProposal(p),
         onSend: (p) => setActionProposal({ type: 'send', proposal: p }),
         onDuplicate: (p) => {
             const copy: Proposal = {
@@ -87,20 +93,17 @@ export default function ProposalsPage() {
                 status: "DRAFT",
                 createdAt: new Date().toISOString().split('T')[0],
             };
-            setProposals(prev => [copy, ...prev]);
+            addProposal(copy);
             toast.success("Proposal Duplicated", { description: `${copy.proposalNumber} created as Draft.` });
         },
-        onDownload: (p) => {
-            const promise = new Promise((resolve) => setTimeout(resolve, 1500));
-            toast.promise(promise, { loading: 'Generating PDF document...', success: 'PDF Downloaded.' });
-        },
+        onDownload: (p) => downloadProposalDocument(p),
         onApprove: (p) => {
-            updateProposal({ ...p, status: "APPROVED" });
+            syncProposal({ ...p, status: "APPROVED" });
             toast.success("Proposal Approved", { description: `${p.proposalNumber} signed & accepted.` });
         },
         onReject: (p) => setActionProposal({ type: 'reject', proposal: p }),
         onDelete: (p) => {
-            setProposals(prev => prev.filter(x => x.id !== p.id));
+            deleteProposal(p.id);
             toast.success("Proposal Deleted");
             if (selectedProposal?.id === p.id) setSelectedProposal(null);
         }
@@ -145,13 +148,32 @@ export default function ProposalsPage() {
             />
 
             <TableSection>
-                <DataTable columns={columns} data={filteredProposals} searchPlaceholder="Search company, proposal no..." />
+                <DataTable
+                    columns={columns}
+                    data={filteredProposals}
+                    searchPlaceholder="Search company, proposal no..."
+                    enableSearch={false}
+                    emptyTitle="No proposals created yet"
+                    emptyDescription="Draft the first commercial proposal to move deals toward subscription conversion."
+                    noResultsTitle="No proposals match these filters"
+                    noResultsDescription="Try a different plan, billing cycle, or proposal status."
+                />
             </TableSection>
             
             <CreateProposalModal 
                 isOpen={isCreateModalOpen} 
                 onClose={() => setCreateModalOpen(false)} 
-                onSuccess={(p) => setProposals(prev => [p, ...prev])}
+                onSuccess={(p) => addProposal(p)}
+            />
+
+            <CreateProposalModal
+                isOpen={editProposal !== null}
+                onClose={() => setEditProposal(null)}
+                initialProposal={editProposal}
+                onSuccess={(proposal) => {
+                    syncProposal(proposal);
+                    setEditProposal(null);
+                }}
             />
 
             <ProposalDetailDrawer 
@@ -163,20 +185,51 @@ export default function ProposalsPage() {
                 onDuplicate={actions.onDuplicate}
                 onApprove={actions.onApprove}
                 onReject={actions.onReject}
+                onDownload={actions.onDownload}
+                onConvert={setConvertProposal}
+                notes={selectedProposal ? proposalNotes[selectedProposal.id] ?? [] : []}
+                onSaveNote={(proposal, note) => {
+                    addProposalNote(proposal.id, note);
+                    toast.success("Internal note saved", {
+                        description: `Saved a note for ${proposal.proposalNumber}.`,
+                    });
+                }}
             />
 
             <SendProposalModal
                 proposal={actionProposal?.type === 'send' ? actionProposal.proposal : null}
                 isOpen={actionProposal?.type === 'send'}
                 onClose={() => setActionProposal(null)}
-                onSuccess={updateProposal}
+                onSuccess={syncProposal}
             />
 
             <RejectProposalModal
                 proposal={actionProposal?.type === 'reject' ? actionProposal.proposal : null}
                 isOpen={actionProposal?.type === 'reject'}
                 onClose={() => setActionProposal(null)}
-                onSuccess={updateProposal}
+                onSuccess={syncProposal}
+            />
+
+            <ConvertToSubscriptionModal
+                proposal={convertProposal}
+                isOpen={convertProposal !== null}
+                onClose={() => setConvertProposal(null)}
+                onSuccess={({ workspace, plan, activationStatus }) => {
+                    if (convertProposal) {
+                        convertProposalToSubscription(convertProposal.id, {
+                            workspace,
+                            plan,
+                            activationStatus,
+                        });
+                        toast.success("Subscription draft created", {
+                            description: `${convertProposal.companyName} is ready as ${workspace}.saasa.app on the ${plan} plan.`,
+                        });
+                    }
+                    router.push(
+                        `/billing/subscriptions?status=${activationStatus === "TRIAL" ? "trial" : "active"}`
+                    );
+                    setConvertProposal(null);
+                }}
             />
         </div>
     );

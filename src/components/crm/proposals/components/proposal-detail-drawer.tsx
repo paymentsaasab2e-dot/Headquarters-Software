@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Proposal } from "@/lib/types/proposal";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
-import { Calendar, DollarSign, Edit, Send, Download, Tag, FileText, CheckCircle, XCircle, Copy, Clock, Mail, ShieldAlert } from "lucide-react";
+import { Calendar, DollarSign, Edit, Send, Download, Tag, FileText, CheckCircle, XCircle, Copy, Clock, Mail, Rocket, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
 
 interface ProposalDetailDrawerProps {
@@ -21,14 +21,29 @@ interface ProposalDetailDrawerProps {
     onDuplicate?: (p: Proposal) => void;
     onApprove?: (p: Proposal) => void;
     onReject?: (p: Proposal) => void;
+    onDownload?: (p: Proposal) => void;
+    onConvert?: (p: Proposal) => void;
+    notes?: string[];
+    onSaveNote?: (p: Proposal, note: string) => void;
 }
 
-export function ProposalDetailDrawer({ proposal, isOpen, onClose, onEdit, onSend, onDuplicate, onApprove, onReject }: ProposalDetailDrawerProps) {
+export function ProposalDetailDrawer({ proposal, isOpen, onClose, onEdit, onSend, onDuplicate, onApprove, onReject, onDownload, onConvert, notes = [], onSaveNote }: ProposalDetailDrawerProps) {
     const [isDownloading, setIsDownloading] = useState(false);
+    const [noteDraft, setNoteDraft] = useState("");
+
+    useEffect(() => {
+        if (isOpen) {
+            setNoteDraft("");
+        }
+    }, [isOpen, proposal?.id]);
 
     if (!proposal) return null;
 
     const handleDownload = () => {
+        if (onDownload) {
+            onDownload(proposal);
+            return;
+        }
         setIsDownloading(true);
         const promise = new Promise((resolve) => setTimeout(resolve, 1500));
         toast.promise(promise, {
@@ -96,6 +111,11 @@ export function ProposalDetailDrawer({ proposal, isOpen, onClose, onEdit, onSend
                         <Button variant="outline" size="sm" onClick={() => onDuplicate?.(proposal)}>
                             <Copy className="h-4 w-4 mr-2" /> Duplicate
                         </Button>
+                        {proposal.status !== 'DRAFT' && proposal.status !== 'REJECTED' && (
+                            <Button variant="outline" size="sm" onClick={() => onConvert?.(proposal)}>
+                                <Rocket className="h-4 w-4 mr-2" /> Convert
+                            </Button>
+                        )}
 
                         <div className="flex-1" />
                         
@@ -303,15 +323,40 @@ export function ProposalDetailDrawer({ proposal, isOpen, onClose, onEdit, onSend
 
                             <TabsContent value="notes" className="mt-0">
                                 <div className="space-y-4">
-                                    <div className="border rounded-lg p-4 bg-muted/20">
-                                        <h4 className="font-semibold text-sm mb-2">Internal Notes</h4>
-                                        <p className="text-sm text-muted-foreground leading-relaxed">
-                                            We offered a massive 20% discount to secure the Enterprise tier. If they push back on price, we can drop the Support module but maintain the base footprint.
-                                        </p>
-                                    </div>
-                                    <Textarea placeholder="Add a new internal note..." className="min-h-[100px]" />
+                                    {notes.length > 0 ? (
+                                        notes.map((note, index) => (
+                                            <div key={`${proposal.id}-note-${index}`} className="border rounded-lg p-4 bg-muted/20">
+                                                <h4 className="font-semibold text-sm mb-2">Internal Note {index + 1}</h4>
+                                                <p className="text-sm text-muted-foreground leading-relaxed">
+                                                    {note}
+                                                </p>
+                                            </div>
+                                        ))
+                                    ) : (
+                                        <div className="border rounded-lg p-4 bg-muted/20 text-sm text-muted-foreground">
+                                            No internal notes yet. Save guidance here before sending the commercial handoff forward.
+                                        </div>
+                                    )}
+                                    <Textarea
+                                        placeholder="Add a new internal note..."
+                                        className="min-h-[100px]"
+                                        value={noteDraft}
+                                        onChange={(event) => setNoteDraft(event.target.value)}
+                                    />
                                     <div className="flex justify-end">
-                                        <Button size="sm">Save Note</Button>
+                                        <Button
+                                            size="sm"
+                                            onClick={() => {
+                                                if (!noteDraft.trim()) {
+                                                    toast.error("Please add a note before saving.");
+                                                    return;
+                                                }
+                                                onSaveNote?.(proposal, noteDraft.trim());
+                                                setNoteDraft("");
+                                            }}
+                                        >
+                                            Save Note
+                                        </Button>
                                     </div>
                                 </div>
                             </TabsContent>
